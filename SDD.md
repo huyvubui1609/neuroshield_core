@@ -777,13 +777,13 @@ Dự án được phân rã thành **4 Phase** tuần tự với các nhiệm v�
 - [ ] **Task 1.6:** Viết bộ kiểm thử đơn vị (Unit Tests) cho `ShieldResult` và `DispatcherProvider` trong `:core:common`.
 
 ### Phase 2: Hardened Mobile Security & Hardware Keystore Vault
-- [ ] **Task 2.1:** Viết mã C++ POSIX scanner đọc `/proc/self/maps` và `/proc/self/status` bằng stack buffer không cấp phát heap trong `:core:security`.
-- [ ] **Task 2.2:** Viết hàm C++ `nativeZeroizeDirectBuffer` sử dụng `explicit_bzero` và memory compiler barrier để xóa sạch bộ nhớ nhạy cảm.
-- [ ] **Task 2.3:** Triển khai `NativeSecurityBridge` và lớp kết nối JNI trong `:core:security`.
-- [ ] **Task 2.4:** Triển khai `CryptoVaultImpl` sử dụng Android Keystore, cấu hình `KeyGenParameterSpec` hỗ trợ StrongBox với fallback về TEE tiêu chuẩn.
-- [ ] **Task 2.5:** Triển khai cơ chế xác thực sinh trắc học tích hợp `BiometricPrompt.CryptoObject` với Cipher AES-256-GCM.
-- [ ] **Task 2.6:** Triển khai `SecurityShieldImpl` tích hợp kiểm tra chữ ký APK digest SHA-256 chống binary repackaging.
-- [ ] **Task 2.7:** Viết Unit & Mock Tests cho `SecurityShield` và `CryptoVault`.
+- [x] **Task 2.1:** Viết mã C++ POSIX scanner đọc `/proc/self/maps` và `/proc/self/status` bằng stack buffer không cấp phát heap trong `:core:security`.
+- [x] **Task 2.2:** Viết hàm C++ `nativeZeroizeDirectBuffer` sử dụng `explicit_bzero` và memory compiler barrier để xóa sạch bộ nhớ nhạy cảm.
+- [x] **Task 2.3:** Triển khai `NativeSecurityBridge` và lớp kết nối JNI trong `:core:security`.
+- [x] **Task 2.4:** Triển khai `CryptoVaultImpl` sử dụng Android Keystore, cấu hình `KeyGenParameterSpec` hỗ trợ StrongBox với fallback về TEE tiêu chuẩn.
+- [x] **Task 2.5:** Triển khai cơ chế xác thực sinh trắc học tích hợp `BiometricPrompt.CryptoObject` với Cipher AES-256-GCM.
+- [x] **Task 2.6:** Triển khai `SecurityShieldImpl` tích hợp kiểm tra chữ ký APK digest SHA-256 chống binary repackaging.
+- [x] **Task 2.7:** Viết Unit & Mock Tests cho `SecurityShield` và `CryptoVault`.
 
 ### Phase 3: On-Device AI Engine & Zero-Copy Hardware Acceleration
 - [ ] **Task 3.1:** Xây dựng `neuroshield_ai_jni.cpp` với các hàm trích xuất địa chỉ bộ nhớ trực tiếp (`GetDirectBufferAddress`) và kiểm tra căn chỉnh 64-byte lề SIMD.

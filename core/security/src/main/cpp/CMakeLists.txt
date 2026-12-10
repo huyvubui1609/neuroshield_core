@@ -32,4 +32,5 @@ find_library(log-lib log)
 
 target_link_libraries(neuroshield_security
     ${log-lib}
+    dl
 )
