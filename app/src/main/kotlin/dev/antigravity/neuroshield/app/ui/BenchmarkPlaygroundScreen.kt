@@ -132,6 +132,7 @@ fun BenchmarkPlaygroundScreen(
             HudActionBar(
                 isBenchmarking = state.isBenchmarking,
                 onRunBenchmark = { viewModel.runSiliconBenchmark(iterations = 100) },
+                onTestLocalAi = { viewModel.testLiveVisionInference() },
                 onExportReport = {
                     val files = viewModel.exportReports(context)
                     if (files != null) {

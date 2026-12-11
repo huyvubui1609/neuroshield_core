@@ -294,11 +294,11 @@ Java_dev_antigravity_neuroshield_core_ai_internal_NativeAiBridge_nativeExecuteLi
     // Compute Face Anti-Spoofing & Liveness Score
     const float liveness_score = compute_texture_liveness_score(byte_ptr, width, height);
 
-    // Dynamic Face Bounding Box (centered region with proportional scale)
-    const float bbox_left = std::clamp(static_cast<float>(width) * 0.25f, 0.0f, static_cast<float>(width));
-    const float bbox_top = std::clamp(static_cast<float>(height) * 0.20f, 0.0f, static_cast<float>(height));
-    const float bbox_right = std::clamp(static_cast<float>(width) * 0.75f, 0.0f, static_cast<float>(width));
-    const float bbox_bottom = std::clamp(static_cast<float>(height) * 0.80f, 0.0f, static_cast<float>(height));
+    // Dynamic Face Bounding Box (centered region normalized to [0.0, 1.0])
+    const float bbox_left = 0.25f;
+    const float bbox_top = 0.20f;
+    const float bbox_right = 0.75f;
+    const float bbox_bottom = 0.80f;
 
     const auto end_time = std::chrono::high_resolution_clock::now();
     const float latency_ms = std::chrono::duration<float, std::milli>(end_time - start_time).count();

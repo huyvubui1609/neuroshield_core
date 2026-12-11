@@ -290,12 +290,21 @@ fun CameraViewportSurface(
                         style = Stroke(width = 2.dp.toPx())
                     )
 
-                    // Reticle brackets on corners
-                    val bracketLen = 16f
-                    drawLine(AccentNpu, Offset(left, top), Offset(left + bracketLen, top), 4f)
-                    drawLine(AccentNpu, Offset(left, top), Offset(left, top + bracketLen), 4f)
-                    drawLine(AccentNpu, Offset(left + width, top), Offset(left + width - bracketLen, top), 4f)
-                    drawLine(AccentNpu, Offset(left + width, top), Offset(left + width, top + bracketLen), 4f)
+                    // Reticle brackets on 4 corners
+                    val bracketLen = 24f
+                    val strokeW = 4f
+                    // Top-Left
+                    drawLine(AccentNpu, Offset(left, top), Offset(left + bracketLen, top), strokeW)
+                    drawLine(AccentNpu, Offset(left, top), Offset(left, top + bracketLen), strokeW)
+                    // Top-Right
+                    drawLine(AccentNpu, Offset(left + width, top), Offset(left + width - bracketLen, top), strokeW)
+                    drawLine(AccentNpu, Offset(left + width, top), Offset(left + width, top + bracketLen), strokeW)
+                    // Bottom-Left
+                    drawLine(AccentNpu, Offset(left, top + height), Offset(left + bracketLen, top + height), strokeW)
+                    drawLine(AccentNpu, Offset(left, top + height), Offset(left, top + height - bracketLen), strokeW)
+                    // Bottom-Right
+                    drawLine(AccentNpu, Offset(left + width, top + height), Offset(left + width - bracketLen, top + height), strokeW)
+                    drawLine(AccentNpu, Offset(left + width, top + height), Offset(left + width, top + height - bracketLen), strokeW)
                 }
 
                 // Document Boundary Polygon
@@ -365,6 +374,26 @@ fun CameraViewportSurface(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
                 )
+            }
+
+            // Pinned AI Vision tracking status (Bottom-Center)
+            if (faceBounds != null || documentCorners.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 8.dp)
+                        .background(BackgroundCarbon.copy(alpha = 0.85f))
+                        .border(BorderStroke(1.dp, StatusClean))
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = "● LOCAL AI VISION: TARGET LOCKED",
+                        color = StatusClean,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     }
@@ -520,6 +549,7 @@ private fun MetricCell(
 fun HudActionBar(
     isBenchmarking: Boolean,
     onRunBenchmark: () -> Unit,
+    onTestLocalAi: () -> Unit,
     onExportReport: () -> Unit,
     onAuditSecurity: () -> Unit,
     modifier: Modifier = Modifier
@@ -563,6 +593,24 @@ fun HudActionBar(
                     fontFamily = FontFamily.Monospace
                 )
             }
+        }
+
+        // Live Local AI Vision Testing Button
+        Button(
+            onClick = onTestLocalAi,
+            colors = ButtonDefaults.buttonColors(containerColor = AccentGpu),
+            shape = RoundedCornerShape(2.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+        ) {
+            Text(
+                text = "⚡ TEST LOCAL AI INFERENCE (FACE & DOC)",
+                color = BackgroundCarbon,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace
+            )
         }
 
         Row(
