@@ -45,6 +45,7 @@ data class PlaygroundUiState(
     val jankRatePercent: Float = 0.0f,
     val hasCameraPermission: Boolean = false,
     val isCameraStreaming: Boolean = false,
+    val isFrontCamera: Boolean = true,
     val detectedFaceBounds: BoundingBox? = null,
     val detectedDocumentCorners: List<Point2D> = emptyList(),
     val statusMessage: String? = null,
@@ -133,7 +134,58 @@ class BenchmarkPlaygroundViewModel(
     }
 
     fun setCameraPermission(granted: Boolean) {
-        _uiState.update { it.copy(hasCameraPermission = granted) }
+        _uiState.update {
+            it.copy(
+                hasCameraPermission = granted,
+                isCameraStreaming = granted
+            )
+        }
+    }
+
+    fun toggleCameraFacing() {
+        _uiState.update { it.copy(isFrontCamera = !it.isFrontCamera) }
+    }
+
+    fun onLiveCameraFrame(
+        buffer: java.nio.ByteBuffer,
+        width: Int,
+        height: Int,
+        isFront: Boolean
+    ) {
+        try {
+            val wrapper = DirectBufferWrapper.wrap(buffer)
+            if (isFront) {
+                val result = kotlinx.coroutines.runBlocking(dispatcherProvider.inference) {
+                    aiEngine.processLiveness(wrapper, width, height, AiEngine.PIXEL_FORMAT_YUV_420_888)
+                }
+                if (result is ShieldResult.Success) {
+                    val d = result.data
+                    _uiState.update {
+                        it.copy(
+                            detectedFaceBounds = d.faceBounds,
+                            detectedDocumentCorners = emptyList(),
+                            statusMessage = "LIVE AI // Face Liveness: ${"%.1f".format(d.livenessScore * 100)}% (${if (d.isRealFace) "AUTHENTIC" else "SPOOF"}) | Latency: ${"%.2f".format(d.inferenceLatencyMs)}ms"
+                        )
+                    }
+                }
+            } else {
+                val result = kotlinx.coroutines.runBlocking(dispatcherProvider.inference) {
+                    aiEngine.detectDocumentBoundary(wrapper, width, height)
+                }
+                if (result is ShieldResult.Success) {
+                    val d = result.data
+                    _uiState.update {
+                        it.copy(
+                            detectedFaceBounds = null,
+                            detectedDocumentCorners = d.corners,
+                            statusMessage = "LIVE AI // Doc Quad: ${if (d.isDetected) "LOCKED" else "SEARCHING"} (${d.corners.size} pts) | Latency: ${"%.2f".format(d.inferenceLatencyMs)}ms"
+                        )
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("BenchmarkViewModel", "Live frame processing error", e)
+        }
     }
 
     fun setCameraStreaming(streaming: Boolean) {

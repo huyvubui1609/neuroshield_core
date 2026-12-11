@@ -48,6 +48,14 @@ import dev.antigravity.neuroshield.app.theme.SurfaceElevated
 import dev.antigravity.neuroshield.app.theme.TextMuted
 import dev.antigravity.neuroshield.app.theme.TextPrimary
 import dev.antigravity.neuroshield.app.theme.TextSecondary
+import android.view.TextureView
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import dev.antigravity.neuroshield.app.camera.Camera2PreviewManager
+import java.nio.ByteBuffer
 import dev.antigravity.neuroshield.core.ai.domain.AcceleratorType
 import dev.antigravity.neuroshield.core.ai.domain.BoundingBox
 import dev.antigravity.neuroshield.core.ai.domain.Point2D
@@ -207,6 +215,9 @@ fun StrongBoxFallbackBanner(
 fun CameraViewportSurface(
     hasCameraPermission: Boolean,
     onRequestPermission: () -> Unit,
+    isFrontCamera: Boolean,
+    onToggleCameraFacing: () -> Unit,
+    onFrameAvailable: (ByteBuffer, Int, Int, Boolean) -> Unit,
     currentFps: Float,
     frameDurationMs: Float,
     activeAccelerator: AcceleratorType,
@@ -257,6 +268,34 @@ fun CameraViewportSurface(
                 }
             }
         } else {
+            val context = LocalContext.current
+            val cameraManager = remember {
+                Camera2PreviewManager(context) { buffer, width, height, isFront ->
+                    onFrameAvailable(buffer, width, height, isFront)
+                }
+            }
+
+            DisposableEffect(Unit) {
+                onDispose {
+                    cameraManager.closeCamera()
+                    cameraManager.stopBackgroundThread()
+                }
+            }
+
+            LaunchedEffect(isFrontCamera) {
+                cameraManager.switchCamera(isFrontCamera)
+            }
+
+            // Real physical camera preview using TextureView
+            AndroidView(
+                factory = { ctx ->
+                    TextureView(ctx).apply {
+                        cameraManager.attachTextureView(this, isFrontCamera)
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+
             // High-performance Canvas Overlay (Zero recomposition for bounding boxes)
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val canvasWidth = size.width
@@ -341,6 +380,25 @@ fun CameraViewportSurface(
                     color = if (currentFps >= 55f) StatusClean else StatusWarning,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            // Camera Facing Toggle Pill (Top-Center)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 8.dp)
+                    .background(BackgroundCarbon.copy(alpha = 0.85f))
+                    .border(BorderStroke(1.dp, OutlineBorder), RoundedCornerShape(2.dp))
+                    .clickable { onToggleCameraFacing() }
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = if (isFrontCamera) "📷 FRONT (FACE) [TAP: SWITCH]" else "📷 BACK (DOC) [TAP: SWITCH]",
+                    color = AccentNpu,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
