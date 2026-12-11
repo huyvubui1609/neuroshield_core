@@ -786,14 +786,14 @@ Dự án được phân rã thành **4 Phase** tuần tự với các nhiệm v�
 - [x] **Task 2.7:** Viết Unit & Mock Tests cho `SecurityShield` và `CryptoVault`.
 
 ### Phase 3: On-Device AI Engine & Zero-Copy Hardware Acceleration
-- [ ] **Task 3.1:** Xây dựng `neuroshield_ai_jni.cpp` với các hàm trích xuất địa chỉ bộ nhớ trực tiếp (`GetDirectBufferAddress`) và kiểm tra căn chỉnh 64-byte lề SIMD.
-- [ ] **Task 3.2:** Triển khai lõi toán tử SIMD ARM NEON xử lý chuyển đổi định dạng và chuẩn hóa ma trận tensor trong C++.
-- [ ] **Task 3.3:** Xây dựng bộ định tuyến phần cứng `AcceleratorRouter` hỗ trợ chuyển đổi động giữa `CPU_NEON`, `GPU_VULKAN` và `NPU_NNAPI`.
-- [ ] **Task 3.4:** Đóng gói quantized tensor weights cho Face Anti-Spoofing (Liveness) và Document Boundary Localization vào assets.
-- [ ] **Task 3.5:** Triển khai `NativeAiBridge` JNI wrapper và `AiEngineImpl` trong `:core:ai`.
-- [ ] **Task 3.6:** Triển khai chức năng `runSiliconBenchmark` thực thi 100 vòng lặp đo P50, P95, P99 và độ lệch chuẩn (StdDev).
-- [ ] **Task 3.7:** Triển khai cơ chế fallback tự động: Nếu NPU/GPU khởi tạo lỗi, tự động hạ cấp xuống CPU XNNPACK/NEON mà không crash ứng dụng.
-- [ ] **Task 3.8:** Viết Unit Tests kiểm tra tính toàn vẹn của kết quả suy luận AI và benchmark harness.
+- [x] **Task 3.1:** Xây dựng `neuroshield_ai_jni.cpp` với các hàm trích xuất địa chỉ bộ nhớ trực tiếp (`GetDirectBufferAddress`) và kiểm tra căn chỉnh 64-byte lề SIMD.
+- [x] **Task 3.2:** Triển khai lõi toán tử SIMD ARM NEON xử lý chuyển đổi định dạng và chuẩn hóa ma trận tensor trong C++.
+- [x] **Task 3.3:** Xây dựng bộ định tuyến phần cứng `AcceleratorRouter` hỗ trợ chuyển đổi động giữa `CPU_NEON`, `GPU_VULKAN` và `NPU_NNAPI`.
+- [x] **Task 3.4:** Đóng gói quantized tensor weights cho Face Anti-Spoofing (Liveness) và Document Boundary Localization vào assets.
+- [x] **Task 3.5:** Triển khai `NativeAiBridge` JNI wrapper và `AiEngineImpl` trong `:core:ai`.
+- [x] **Task 3.6:** Triển khai chức năng `runSiliconBenchmark` thực thi 100 vòng lặp đo P50, P95, P99 và độ lệch chuẩn (StdDev).
+- [x] **Task 3.7:** Triển khai cơ chế fallback tự động: Nếu NPU/GPU khởi tạo lỗi, tự động hạ cấp xuống CPU XNNPACK/NEON mà không crash ứng dụng.
+- [x] **Task 3.8:** Viết Unit Tests kiểm tra tính toàn vẹn của kết quả suy luận AI và benchmark harness.
 
 ### Phase 4: Core Telemetry Watchdog, Compose Playground & Verification
 - [ ] **Task 4.1:** Triển khai `TelemetryWatchdogImpl` trong `:core:telemetry` tích hợp `AndroidX JankStats` và `Window.OnFrameMetricsAvailableListener`.

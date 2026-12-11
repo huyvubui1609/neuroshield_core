@@ -7,7 +7,13 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 add_library(neuroshield_ai SHARED
     neuroshield_ai_jni.cpp
+    neuroshield_ai_jni.h
 )
+
+if(${ANDROID_ABI} STREQUAL "armeabi-v7a")
+    target_compile_options(neuroshield_ai PRIVATE -mfpu=neon)
+endif()
+
 
 target_compile_options(neuroshield_ai PRIVATE
     -O3
