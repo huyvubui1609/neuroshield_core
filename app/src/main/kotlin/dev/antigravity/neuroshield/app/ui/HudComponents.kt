@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -217,7 +218,7 @@ fun CameraViewportSurface(
     onRequestPermission: () -> Unit,
     isFrontCamera: Boolean,
     onToggleCameraFacing: () -> Unit,
-    onFrameAvailable: (ByteBuffer, Int, Int, Boolean) -> Unit,
+    onFrameAvailable: (ByteBuffer, Int, Int, Boolean, BoundingBox?) -> Unit,
     currentFps: Float,
     frameDurationMs: Float,
     activeAccelerator: AcceleratorType,
@@ -228,7 +229,8 @@ fun CameraViewportSurface(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(200.dp)
+            .height(250.dp)
+            .clipToBounds()
             .background(BackgroundCarbon)
             .border(BorderStroke(1.dp, OutlineBorder)),
         contentAlignment = Alignment.Center
@@ -270,8 +272,8 @@ fun CameraViewportSurface(
         } else {
             val context = LocalContext.current
             val cameraManager = remember {
-                Camera2PreviewManager(context) { buffer, width, height, isFront ->
-                    onFrameAvailable(buffer, width, height, isFront)
+                Camera2PreviewManager(context) { buffer, width, height, isFront, hwFace ->
+                    onFrameAvailable(buffer, width, height, isFront, hwFace)
                 }
             }
 
@@ -315,52 +317,73 @@ fun CameraViewportSurface(
                     strokeWidth = 1f
                 )
 
+                val centerX = canvasWidth / 2f
+                val centerY = canvasHeight / 2f
+                // Center-crop mapping matching TextureView matrix
+                val cameraAspect = 9f / 16f
+                val viewAspect = canvasWidth / canvasHeight
+                val scaleX = if (viewAspect > cameraAspect) 1f else cameraAspect / viewAspect
+                val scaleY = if (viewAspect > cameraAspect) viewAspect / cameraAspect else 1f
+
+                fun mapToCanvas(nx: Float, ny: Float): Offset {
+                    val unscaledX = nx * canvasWidth
+                    val unscaledY = ny * canvasHeight
+                    val cx = centerX + (unscaledX - centerX) * scaleX
+                    val cy = centerY + (unscaledY - centerY) * scaleY
+                    return Offset(cx, cy)
+                }
+
                 // Face Bounding Box
                 faceBounds?.let { box ->
-                    val left = box.left * canvasWidth
-                    val top = box.top * canvasHeight
-                    val width = (box.right - box.left) * canvasWidth
-                    val height = (box.bottom - box.top) * canvasHeight
+                    val topLeft = mapToCanvas(box.left, box.top)
+                    val bottomRight = mapToCanvas(box.right, box.bottom)
+                    val left = topLeft.x
+                    val top = topLeft.y
+                    val width = (bottomRight.x - left).coerceAtLeast(0f)
+                    val height = (bottomRight.y - top).coerceAtLeast(0f)
 
-                    drawRect(
-                        color = AccentNpu,
-                        topLeft = Offset(left, top),
-                        size = Size(width, height),
-                        style = Stroke(width = 2.dp.toPx())
-                    )
+                    if (width > 0f && height > 0f) {
+                        drawRect(
+                            color = AccentNpu,
+                            topLeft = Offset(left, top),
+                            size = Size(width, height),
+                            style = Stroke(width = 2.dp.toPx())
+                        )
 
-                    // Reticle brackets on 4 corners
-                    val bracketLen = 24f
-                    val strokeW = 4f
-                    // Top-Left
-                    drawLine(AccentNpu, Offset(left, top), Offset(left + bracketLen, top), strokeW)
-                    drawLine(AccentNpu, Offset(left, top), Offset(left, top + bracketLen), strokeW)
-                    // Top-Right
-                    drawLine(AccentNpu, Offset(left + width, top), Offset(left + width - bracketLen, top), strokeW)
-                    drawLine(AccentNpu, Offset(left + width, top), Offset(left + width, top + bracketLen), strokeW)
-                    // Bottom-Left
-                    drawLine(AccentNpu, Offset(left, top + height), Offset(left + bracketLen, top + height), strokeW)
-                    drawLine(AccentNpu, Offset(left, top + height), Offset(left, top + height - bracketLen), strokeW)
-                    // Bottom-Right
-                    drawLine(AccentNpu, Offset(left + width, top + height), Offset(left + width - bracketLen, top + height), strokeW)
-                    drawLine(AccentNpu, Offset(left + width, top + height), Offset(left + width, top + height - bracketLen), strokeW)
+                        // Reticle brackets on 4 corners
+                        val bracketLen = 24f
+                        val strokeW = 4f
+                        // Top-Left
+                        drawLine(AccentNpu, Offset(left, top), Offset(left + bracketLen, top), strokeW)
+                        drawLine(AccentNpu, Offset(left, top), Offset(left, top + bracketLen), strokeW)
+                        // Top-Right
+                        drawLine(AccentNpu, Offset(left + width, top), Offset(left + width - bracketLen, top), strokeW)
+                        drawLine(AccentNpu, Offset(left + width, top), Offset(left + width, top + bracketLen), strokeW)
+                        // Bottom-Left
+                        drawLine(AccentNpu, Offset(left, top + height), Offset(left + bracketLen, top + height), strokeW)
+                        drawLine(AccentNpu, Offset(left, top + height), Offset(left, top + height - bracketLen), strokeW)
+                        // Bottom-Right
+                        drawLine(AccentNpu, Offset(left + width, top + height), Offset(left + width - bracketLen, top + height), strokeW)
+                        drawLine(AccentNpu, Offset(left + width, top + height), Offset(left + width, top + height - bracketLen), strokeW)
+                    }
                 }
 
                 // Document Boundary Polygon
                 if (documentCorners.size >= 4) {
-                    for (i in documentCorners.indices) {
-                        val p1 = documentCorners[i]
-                        val p2 = documentCorners[(i + 1) % documentCorners.size]
+                    val mappedCorners = documentCorners.map { mapToCanvas(it.x, it.y) }
+                    for (i in mappedCorners.indices) {
+                        val p1 = mappedCorners[i]
+                        val p2 = mappedCorners[(i + 1) % mappedCorners.size]
                         drawLine(
                             color = StatusClean,
-                            start = Offset(p1.x * canvasWidth, p1.y * canvasHeight),
-                            end = Offset(p2.x * canvasWidth, p2.y * canvasHeight),
+                            start = p1,
+                            end = p2,
                             strokeWidth = 2.dp.toPx()
                         )
                         drawCircle(
                             color = StatusClean,
                             radius = 4.dp.toPx(),
-                            center = Offset(p1.x * canvasWidth, p1.y * canvasHeight)
+                            center = p1
                         )
                     }
                 }

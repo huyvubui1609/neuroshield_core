@@ -83,8 +83,8 @@ fun BenchmarkPlaygroundScreen(
                 onRequestPermission = onRequestCameraPermission,
                 isFrontCamera = state.isFrontCamera,
                 onToggleCameraFacing = { viewModel.toggleCameraFacing() },
-                onFrameAvailable = { buffer, width, height, isFront ->
-                    viewModel.onLiveCameraFrame(buffer, width, height, isFront)
+                onFrameAvailable = { buffer, width, height, isFront, hwFace ->
+                    viewModel.onLiveCameraFrame(buffer, width, height, isFront, hwFace)
                 },
                 currentFps = state.averageFps,
                 frameDurationMs = state.latestFrameReport?.totalDurationMs ?: 16.6f,

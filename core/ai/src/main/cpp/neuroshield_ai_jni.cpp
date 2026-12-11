@@ -208,20 +208,27 @@ FaceDetectionResult detect_face_and_liveness(const uint8_t* luminance, int32_t w
     const double variance = (static_cast<double>(sum_sq_lum) / sample_count) - (mean_lum * mean_lum);
     const int32_t dynamic_range = max_lum - min_lum;
 
-    // Blank wall, dark lens, or uniform surface check
-    if (dynamic_range < 25 || variance < 15.0 || mean_lum < 15.0) {
+    // Blank wall, dark lens, or uniform surface check: require authentic contrast
+    if (dynamic_range < 20 || variance < 10.0 || mean_lum < 10.0) {
         return {false, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f};
     }
 
     // Step 2: 8x8 INT8 convolution and energy centroid localization
     int64_t accumulated_response = 0;
     int32_t patch_count = 0;
+    int32_t feature_patches = 0;
     double weighted_x = 0.0;
     double weighted_y = 0.0;
+    double sum_sq_x = 0.0;
+    double sum_sq_y = 0.0;
     double total_weight = 0.0;
+    int32_t min_feat_x = width;
+    int32_t max_feat_x = 0;
+    int32_t min_feat_y = height;
+    int32_t max_feat_y = 0;
 
-    const int32_t patch_step_x = std::max(4, width / 20);
-    const int32_t patch_step_y = std::max(4, height / 20);
+    const int32_t patch_step_x = std::max(4, width / 32);
+    const int32_t patch_step_y = std::max(4, height / 32);
 
     for (int32_t y = 4; y < height - 12; y += patch_step_y) {
         for (int32_t x = 4; x < width - 12; x += patch_step_x) {
@@ -237,44 +244,78 @@ FaceDetectionResult detect_face_and_liveness(const uint8_t* luminance, int32_t w
             accumulated_response += abs_response;
             patch_count++;
 
-            // Localized facial energy feature tracking
-            if (abs_response > 120) {
+            // Localized facial feature gradient tracking (eyes, nose, mouth, contours)
+            if (abs_response > 35) {
                 const double w = static_cast<double>(abs_response);
-                weighted_x += (x + 4) * w;
-                weighted_y += (y + 4) * w;
+                const double px = x + 4;
+                const double py = y + 4;
+                weighted_x += px * w;
+                weighted_y += py * w;
+                sum_sq_x += px * px * w;
+                sum_sq_y += py * py * w;
                 total_weight += w;
+                feature_patches++;
+                if (x < min_feat_x) min_feat_x = x;
+                if (x > max_feat_x) max_feat_x = x;
+                if (y < min_feat_y) min_feat_y = y;
+                if (y > max_feat_y) max_feat_y = y;
             }
         }
     }
 
-    if (patch_count == 0 || total_weight < 400.0) {
-        return {false, 0.10f, 0.0f, 0.0f, 0.0f, 0.0f};
+    if (patch_count == 0) {
+        return {false, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f};
     }
 
     const double mean_response = static_cast<double>(accumulated_response) / patch_count;
     const float liveness_score = std::clamp(
-        static_cast<float>(1.0 / (1.0 + std::exp(-((mean_response - 180.0) / 90.0)))),
-        0.05f, 0.98f
+        static_cast<float>(1.0 / (1.0 + std::exp(-((mean_response - 32.0) / 14.0)))),
+        0.10f, 0.98f
     );
 
-    if (liveness_score < 0.55f || total_weight < 1200.0) {
+    // Require sufficient facial feature density and cluster weight (rejects sparse ceiling/wall artifacts)
+    if (feature_patches < 16 || total_weight < 450.0) {
         return {false, liveness_score, 0.0f, 0.0f, 0.0f, 0.0f};
     }
 
-    // Dynamic centroid of facial cluster
+    // Dynamic centroid and spatial dispersion (standard deviation) of facial cluster
     const double centroid_x = weighted_x / total_weight;
     const double centroid_y = weighted_y / total_weight;
+
+    const double var_x = (sum_sq_x / total_weight) - (centroid_x * centroid_x);
+    const double var_y = (sum_sq_y / total_weight) - (centroid_y * centroid_y);
+    const double sigma_x = std::sqrt(std::max(0.0, var_x));
+    const double sigma_y = std::sqrt(std::max(0.0, var_y));
+
+    // Spatial dispersion check: a face has clustered features; room/ceiling clutter is scattered across whole frame
+    if (sigma_x > (width * 0.26) || sigma_y > (height * 0.26) ||
+        sigma_x < (width * 0.04) || sigma_y < (height * 0.04)) {
+        return {false, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f};
+    }
+
+    const int32_t span_x = max_feat_x - min_feat_x;
+    const int32_t span_y = max_feat_y - min_feat_y;
+    if (span_x < (width * 0.10) || span_y < (height * 0.10) ||
+        span_x > (width * 0.88) || span_y > (height * 0.88)) {
+        return {false, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f};
+    }
+
+    // Facial aspect ratio in sensor space (landscape sensor: x is vertical face span, y is horizontal span)
+    const float face_aspect = static_cast<float>(span_x) / span_y;
+    if (face_aspect < 0.65f || face_aspect > 2.4f) {
+        return {false, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f};
+    }
 
     const float norm_cx = static_cast<float>(centroid_x / width);
     const float norm_cy = static_cast<float>(centroid_y / height);
 
-    const float box_half_w = 0.20f;
-    const float box_half_h = 0.25f;
+    const float box_half_w = std::clamp(static_cast<float>(sigma_x * 2.0) / width, 0.12f, 0.35f);
+    const float box_half_h = std::clamp(static_cast<float>(sigma_y * 2.0) / height, 0.14f, 0.38f);
 
-    const float bbox_left = std::clamp(norm_cx - box_half_w, 0.04f, 0.88f);
-    const float bbox_top = std::clamp(norm_cy - box_half_h, 0.04f, 0.88f);
-    const float bbox_right = std::clamp(bbox_left + (box_half_w * 2.0f), bbox_left + 0.10f, 0.96f);
-    const float bbox_bottom = std::clamp(bbox_top + (box_half_h * 2.0f), bbox_top + 0.10f, 0.96f);
+    const float bbox_left = std::clamp(norm_cx - box_half_w, 0.02f, 0.90f);
+    const float bbox_top = std::clamp(norm_cy - box_half_h, 0.02f, 0.90f);
+    const float bbox_right = std::clamp(norm_cx + box_half_w, bbox_left + 0.10f, 0.98f);
+    const float bbox_bottom = std::clamp(norm_cy + box_half_h, bbox_top + 0.10f, 0.98f);
 
     return {true, liveness_score, bbox_left, bbox_top, bbox_right, bbox_bottom};
 }
@@ -295,8 +336,8 @@ DocDetectionResult detect_document_boundary(const uint8_t* luminance, int32_t wi
         return empty_res;
     }
 
-    const int32_t step_x = std::max(2, width / 24);
-    const int32_t step_y = std::max(2, height / 24);
+    const int32_t step_x = std::max(2, width / 32);
+    const int32_t step_y = std::max(2, height / 32);
 
     int64_t total_edge_energy = 0;
     int32_t edge_samples = 0;
@@ -318,7 +359,7 @@ DocDetectionResult detect_document_boundary(const uint8_t* luminance, int32_t wi
             total_edge_energy += grad;
             edge_samples++;
 
-            if (grad > 45) {
+            if (grad > 22) {
                 if (x < min_edge_x) min_edge_x = x;
                 if (x > max_edge_x) max_edge_x = x;
                 if (y < min_edge_y) min_edge_y = y;
@@ -336,21 +377,22 @@ DocDetectionResult detect_document_boundary(const uint8_t* luminance, int32_t wi
     const int32_t doc_w = max_edge_x - min_edge_x;
     const int32_t doc_h = max_edge_y - min_edge_y;
 
-    if (avg_edge < 20.0 || doc_w < (width / 4) || doc_h < (height / 4)) {
+    if (avg_edge < 14.0 || doc_w < (width / 5) || doc_h < (height / 5) ||
+        doc_w > (width * 94 / 100) || doc_h > (height * 94 / 100)) {
         DocDetectionResult empty_res = {false, 0.15f, {0}};
         return empty_res;
     }
 
-    const float x0 = std::clamp(static_cast<float>(min_edge_x) / width, 0.05f, 0.88f);
-    const float y0 = std::clamp(static_cast<float>(min_edge_y) / height, 0.05f, 0.88f);
-    const float x1 = std::clamp(static_cast<float>(max_edge_x) / width, x0 + 0.10f, 0.95f);
+    const float x0 = std::clamp(static_cast<float>(min_edge_x) / width, 0.04f, 0.90f);
+    const float y0 = std::clamp(static_cast<float>(min_edge_y) / height, 0.04f, 0.90f);
+    const float x1 = std::clamp(static_cast<float>(max_edge_x) / width, x0 + 0.10f, 0.96f);
     const float y1 = y0;
     const float x2 = x1;
-    const float y2 = std::clamp(static_cast<float>(max_edge_y) / height, y0 + 0.10f, 0.95f);
+    const float y2 = std::clamp(static_cast<float>(max_edge_y) / height, y0 + 0.10f, 0.96f);
     const float x3 = x0;
     const float y3 = y2;
 
-    const float confidence = std::clamp(static_cast<float>(0.75f + (avg_edge / 200.0f)), 0.65f, 0.98f);
+    const float confidence = std::clamp(static_cast<float>(0.72f + (avg_edge / 150.0f)), 0.65f, 0.98f);
 
     DocDetectionResult out;
     out.is_detected = true;

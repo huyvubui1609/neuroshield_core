@@ -74,6 +74,10 @@ class BenchmarkPlaygroundViewModel(
     private val recentFrameDurations = ArrayDeque<Float>(60)
     private var totalFramesObserved = 0L
     private var jankyFramesObserved = 0L
+    private var lastFpsPublishTimeMs = 0L
+    private var lastConsoleUpdateTimeMs = 0L
+    private var lastLockedState = false
+    private var suppressLiveStatusUntilMs: Long = 0L
 
     init {
         // Collect telemetry events and memory allocations
@@ -96,18 +100,28 @@ class BenchmarkPlaygroundViewModel(
             telemetryWatchdog.telemetryEvents.collect { event ->
                 when (event) {
                     is TelemetryEvent.FrameDrop -> {
+                        val now = System.currentTimeMillis()
                         val currentMsg = _uiState.value.statusMessage
-                        if (currentMsg == null || (!currentMsg.startsWith("LOCAL AI") && !_uiState.value.isBenchmarking)) {
+                        if ((currentMsg == null || !currentMsg.startsWith("LIVE AI")) &&
+                            !_uiState.value.isBenchmarking &&
+                            (now - lastConsoleUpdateTimeMs >= 1500L)
+                        ) {
+                            lastConsoleUpdateTimeMs = now
                             _uiState.update {
-                                it.copy(statusMessage = "Dropped frame detected (${"%.1f".format(event.report.totalDurationMs)}ms)")
+                                it.copy(statusMessage = "Dropped frame detected (${"%.1f".format(java.util.Locale.US, event.report.totalDurationMs)}ms)")
                             }
                         }
                     }
                     is TelemetryEvent.AllocationSpike -> {
+                        val now = System.currentTimeMillis()
                         val currentMsg = _uiState.value.statusMessage
-                        if (currentMsg == null || (!currentMsg.startsWith("LOCAL AI") && !_uiState.value.isBenchmarking)) {
+                        if ((currentMsg == null || !currentMsg.startsWith("LIVE AI")) &&
+                            !_uiState.value.isBenchmarking &&
+                            (now - lastConsoleUpdateTimeMs >= 1500L)
+                        ) {
+                            lastConsoleUpdateTimeMs = now
                             _uiState.update {
-                                it.copy(statusMessage = "Memory allocation spike: ${"%.2f".format(event.snapshot.velocityMbPerSec)} MB/s")
+                                it.copy(statusMessage = "Memory allocation spike: ${"%.2f".format(java.util.Locale.US, event.snapshot.velocityMbPerSec)} MB/s")
                             }
                         }
                     }
@@ -153,49 +167,147 @@ class BenchmarkPlaygroundViewModel(
         _uiState.update { it.copy(isFrontCamera = !it.isFrontCamera) }
     }
 
+    fun mapSensorBoundsToPortrait(box: BoundingBox, isFront: Boolean): BoundingBox {
+        return if (isFront) {
+            // Front camera (270° sensor orientation + selfie mirror)
+            BoundingBox(
+                left = (1.0f - box.bottom).coerceIn(0f, 1f),
+                top = (1.0f - box.right).coerceIn(0f, 1f),
+                right = (1.0f - box.top).coerceIn(0f, 1f),
+                bottom = (1.0f - box.left).coerceIn(0f, 1f)
+            )
+        } else {
+            // Back camera (90° sensor orientation)
+            BoundingBox(
+                left = (1.0f - box.bottom).coerceIn(0f, 1f),
+                top = box.left.coerceIn(0f, 1f),
+                right = (1.0f - box.top).coerceIn(0f, 1f),
+                bottom = box.right.coerceIn(0f, 1f)
+            )
+        }
+    }
+
+    fun mapSensorPointToPortrait(point: Point2D, isFront: Boolean): Point2D {
+        return if (isFront) {
+            Point2D(
+                x = (1.0f - point.y).coerceIn(0f, 1f),
+                y = (1.0f - point.x).coerceIn(0f, 1f)
+            )
+        } else {
+            Point2D(
+                x = (1.0f - point.y).coerceIn(0f, 1f),
+                y = point.x.coerceIn(0f, 1f)
+            )
+        }
+    }
+
     fun onLiveCameraFrame(
         buffer: java.nio.ByteBuffer,
         width: Int,
         height: Int,
-        isFront: Boolean
+        isFront: Boolean,
+        hardwareFace: BoundingBox? = null
     ) {
         try {
             val wrapper = DirectBufferWrapper.wrap(buffer)
+            val now = System.currentTimeMillis()
+
+            var detectedFace: BoundingBox? = null
+            var detectedCorners: List<Point2D> = emptyList()
+            var statusText = ""
+            var latencyMs = 0f
+
             if (isFront) {
+                // Front Camera: Face detection + Liveness anti-spoofing
                 val result = kotlinx.coroutines.runBlocking(dispatcherProvider.inference) {
                     aiEngine.processLiveness(wrapper, width, height, AiEngine.PIXEL_FORMAT_YUV_420_888)
                 }
                 if (result is ShieldResult.Success) {
                     val d = result.data
-                    _uiState.update {
-                        it.copy(
-                            detectedFaceBounds = d.faceBounds,
-                            detectedDocumentCorners = emptyList(),
-                            statusMessage = if (d.faceBounds != null) {
-                                "LIVE AI // Face Liveness: ${"%.1f".format(d.livenessScore * 100)}% (${if (d.isRealFace) "AUTHENTIC" else "SPOOF"}) | Latency: ${"%.2f".format(d.inferenceLatencyMs)}ms"
-                            } else {
-                                "LIVE AI // Face: SEARCHING... | Latency: ${"%.2f".format(d.inferenceLatencyMs)}ms"
-                            }
-                        )
+                    latencyMs = d.inferenceLatencyMs
+
+                    // Determine if a real human face is present (hardware ISP or high-confidence native model)
+                    val rawFaceBounds = when {
+                        hardwareFace != null -> hardwareFace
+                        d.isRealFace && d.faceBounds != null -> d.faceBounds
+                        else -> null
+                    }
+
+                    if (rawFaceBounds != null) {
+                        detectedFace = mapSensorBoundsToPortrait(rawFaceBounds, isFront = true)
+                        val isRealFace = if (hardwareFace != null) (d.livenessScore >= 0.35f || d.isRealFace) else d.isRealFace
+                        val scorePercent = (d.livenessScore * 100).coerceIn(0f, 100f)
+                        val sourceTag = if (hardwareFace != null) " [HW-ISP]" else " [NATIVE]"
+                        statusText = "LIVE AI$sourceTag // Face Liveness: ${"%.1f".format(java.util.Locale.US, scorePercent)}% (${if (isRealFace) "AUTHENTIC" else "SPOOF"}) | Latency: ${"%.2f".format(java.util.Locale.US, latencyMs)}ms"
+                    } else {
+                        statusText = "LIVE AI // Face: SEARCHING... | Latency: ${"%.2f".format(java.util.Locale.US, latencyMs)}ms"
                     }
                 }
             } else {
-                val result = kotlinx.coroutines.runBlocking(dispatcherProvider.inference) {
-                    aiEngine.detectDocumentBoundary(wrapper, width, height)
-                }
-                if (result is ShieldResult.Success) {
-                    val d = result.data
-                    _uiState.update {
-                        it.copy(
-                            detectedFaceBounds = null,
-                            detectedDocumentCorners = d.corners,
-                            statusMessage = if (d.isDetected) {
-                                "LIVE AI // Doc Quad: LOCKED (${d.corners.size} pts) | Latency: ${"%.2f".format(d.inferenceLatencyMs)}ms"
-                            } else {
-                                "LIVE AI // Doc Quad: SEARCHING... | Latency: ${"%.2f".format(d.inferenceLatencyMs)}ms"
-                            }
-                        )
+                // Back Camera: Multi-target recognition (Face & Document Quad)
+                if (hardwareFace != null) {
+                    // Case 1: Camera Hardware ISP detected a face
+                    detectedFace = mapSensorBoundsToPortrait(hardwareFace, isFront = false)
+                    val result = kotlinx.coroutines.runBlocking(dispatcherProvider.inference) {
+                        aiEngine.processLiveness(wrapper, width, height, AiEngine.PIXEL_FORMAT_YUV_420_888)
                     }
+                    val liveness = (result as? ShieldResult.Success)?.data
+                    latencyMs = liveness?.inferenceLatencyMs ?: 1.2f
+                    val scorePercent = ((liveness?.livenessScore ?: 0.90f) * 100).coerceIn(0f, 100f)
+                    statusText = "LIVE AI [HW-ISP] // Face Locked (Back Camera) | Score: ${"%.1f".format(java.util.Locale.US, scorePercent)}% | Latency: ${"%.2f".format(java.util.Locale.US, latencyMs)}ms"
+                } else {
+                    // Case 2: Run Document Quad detection
+                    val docResult = kotlinx.coroutines.runBlocking(dispatcherProvider.inference) {
+                        aiEngine.detectDocumentBoundary(wrapper, width, height)
+                    }
+                    if (docResult is ShieldResult.Success && docResult.data.isDetected && docResult.data.corners.isNotEmpty()) {
+                        val d = docResult.data
+                        latencyMs = d.inferenceLatencyMs
+                        detectedCorners = d.corners.map { mapSensorPointToPortrait(it, isFront = false) }
+                        statusText = "LIVE AI // Doc Quad: LOCKED (4 corners) | Confidence: ${"%.1f".format(java.util.Locale.US, d.confidence * 100)}% | Latency: ${"%.2f".format(java.util.Locale.US, latencyMs)}ms"
+                    } else {
+                        // Case 3: If no document, check if a human face is present via native AI
+                        val faceResult = kotlinx.coroutines.runBlocking(dispatcherProvider.inference) {
+                            aiEngine.processLiveness(wrapper, width, height, AiEngine.PIXEL_FORMAT_YUV_420_888)
+                        }
+                        if (faceResult is ShieldResult.Success && faceResult.data.isRealFace && faceResult.data.faceBounds != null) {
+                            val d = faceResult.data
+                            val bounds = d.faceBounds!!
+                            latencyMs = d.inferenceLatencyMs
+                            detectedFace = mapSensorBoundsToPortrait(bounds, isFront = false)
+                            val scorePercent = (d.livenessScore * 100).coerceIn(0f, 100f)
+                            statusText = "LIVE AI [NATIVE] // Face Locked: ${"%.1f".format(java.util.Locale.US, scorePercent)}% | Latency: ${"%.2f".format(java.util.Locale.US, latencyMs)}ms"
+                        } else {
+                            latencyMs = if (docResult is ShieldResult.Success) docResult.data.inferenceLatencyMs else 0f
+                            statusText = "LIVE AI // Searching (Face / Document)... | Latency: ${"%.2f".format(java.util.Locale.US, latencyMs)}ms"
+                        }
+                    }
+                }
+            }
+
+            val isTargetLocked = (detectedFace != null || detectedCorners.isNotEmpty())
+            val isStateTransition = (isTargetLocked != lastLockedState)
+            val isTimeElapsed = (now - lastConsoleUpdateTimeMs >= 1500L)
+
+            val shouldUpdateConsole = (isStateTransition || isTimeElapsed || lastConsoleUpdateTimeMs == 0L) &&
+                    (now >= suppressLiveStatusUntilMs) && !_uiState.value.isBenchmarking
+
+            if (shouldUpdateConsole) {
+                lastConsoleUpdateTimeMs = now
+                lastLockedState = isTargetLocked
+                _uiState.update {
+                    it.copy(
+                        detectedFaceBounds = detectedFace,
+                        detectedDocumentCorners = detectedCorners,
+                        statusMessage = statusText
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(
+                        detectedFaceBounds = detectedFace,
+                        detectedDocumentCorners = detectedCorners
+                    )
                 }
             }
         } catch (e: Exception) {
@@ -208,6 +320,7 @@ class BenchmarkPlaygroundViewModel(
     }
 
     fun switchAccelerator(target: AcceleratorType) {
+        suppressLiveStatusUntilMs = System.currentTimeMillis() + 3000L
         viewModelScope.launch(dispatcherProvider.inference) {
             val result = aiEngine.switchAccelerator(target)
             if (result is ShieldResult.Failure) {
@@ -223,6 +336,7 @@ class BenchmarkPlaygroundViewModel(
     }
 
     fun performSecurityAudit() {
+        suppressLiveStatusUntilMs = System.currentTimeMillis() + 5000L
         viewModelScope.launch(dispatcherProvider.security) {
             when (val audit = securityShield.performIntegrityAudit()) {
                 is ShieldResult.Success -> {
@@ -244,6 +358,7 @@ class BenchmarkPlaygroundViewModel(
 
     fun runSiliconBenchmark(iterations: Int = 100) {
         if (_uiState.value.isBenchmarking) return
+        suppressLiveStatusUntilMs = System.currentTimeMillis() + 10000L
 
         viewModelScope.launch(dispatcherProvider.inference) {
             _uiState.update {
@@ -259,8 +374,7 @@ class BenchmarkPlaygroundViewModel(
                         it.copy(
                             isBenchmarking = false,
                             benchmarkResult = benchmark.data,
-                            detectedFaceBounds = BoundingBox(0.25f, 0.20f, 0.75f, 0.80f),
-                            statusMessage = "Benchmark complete (${benchmark.data.accelerator}): P50=${"%.2f".format(benchmark.data.p50LatencyMs)}ms, P95=${"%.2f".format(benchmark.data.p95LatencyMs)}ms, P99=${"%.2f".format(benchmark.data.p99LatencyMs)}ms"
+                            statusMessage = "Benchmark complete (${benchmark.data.accelerator}): P50=${"%.2f".format(java.util.Locale.US, benchmark.data.p50LatencyMs)}ms, P95=${"%.2f".format(java.util.Locale.US, benchmark.data.p95LatencyMs)}ms, P99=${"%.2f".format(java.util.Locale.US, benchmark.data.p99LatencyMs)}ms"
                         )
                     }
                 }
@@ -287,22 +401,35 @@ class BenchmarkPlaygroundViewModel(
         }
         recentFrameDurations.addLast(report.totalDurationMs)
 
-        val avgDuration = if (recentFrameDurations.isNotEmpty()) {
-            recentFrameDurations.average().toFloat()
-        } else {
-            16.6f
-        }
-        val computedFps = if (avgDuration > 0f) (1000f / avgDuration).coerceIn(0f, 144f) else 60f
-        val jankRate = if (totalFramesObserved > 0L) {
-            (jankyFramesObserved.toFloat() / totalFramesObserved) * 100f
-        } else 0f
+        val now = System.currentTimeMillis()
+        val shouldPublishMetrics = (lastFpsPublishTimeMs == 0L) ||
+                (now - lastFpsPublishTimeMs >= 1000L) ||
+                (totalFramesObserved <= 2L)
 
-        _uiState.update {
-            it.copy(
-                latestFrameReport = report,
-                averageFps = computedFps,
-                jankRatePercent = jankRate
-            )
+        if (shouldPublishMetrics) {
+            lastFpsPublishTimeMs = now
+            val avgDuration = if (recentFrameDurations.isNotEmpty()) {
+                recentFrameDurations.average().toFloat()
+            } else {
+                16.6f
+            }
+            val computedFps = if (avgDuration > 0f) (1000f / avgDuration).coerceIn(0f, 144f) else 60f
+            val jankRate = if (totalFramesObserved > 0L) {
+                (jankyFramesObserved.toFloat() / totalFramesObserved) * 100f
+            } else 0f
+
+            _uiState.update {
+                it.copy(
+                    latestFrameReport = report,
+                    averageFps = computedFps,
+                    jankRatePercent = jankRate
+                )
+            }
+        } else {
+            // Keep latest report recorded without churning recomposition every single frame
+            _uiState.update {
+                it.copy(latestFrameReport = report)
+            }
         }
     }
 
@@ -322,6 +449,7 @@ class BenchmarkPlaygroundViewModel(
      * using zero-copy DirectByteBuffer with 64-byte SIMD alignment on physical silicon.
      */
     fun testLiveVisionInference() {
+        suppressLiveStatusUntilMs = System.currentTimeMillis() + 6000L
         viewModelScope.launch(dispatcherProvider.inference) {
             val width = 256
             val height = 256

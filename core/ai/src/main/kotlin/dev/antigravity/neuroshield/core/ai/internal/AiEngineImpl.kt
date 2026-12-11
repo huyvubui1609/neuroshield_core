@@ -145,8 +145,9 @@ internal class AiEngineImpl(
                 val bottom = scoresAndBboxBuffer[4]
                 val latency = scoresAndBboxBuffer[5]
 
-                val isFaceDetected = (right - left >= 0.05f) && (bottom - top >= 0.05f) && (score >= 0.55f)
-                val bbox = if (isFaceDetected) {
+                val isFaceDetected = (right - left >= 0.05f) && (bottom - top >= 0.05f) && (score >= 0.50f)
+                val isReal = isFaceDetected && (score >= 0.65f)
+                val bbox = if (isFaceDetected && isReal) {
                     BoundingBox(
                         left = left,
                         top = top,
@@ -156,7 +157,6 @@ internal class AiEngineImpl(
                 } else {
                     null
                 }
-                val isReal = isFaceDetected && (score >= 0.70f)
 
                 return@withContext ShieldResult.Success(
                     LivenessDetectionResult(
@@ -185,8 +185,9 @@ internal class AiEngineImpl(
                     val top = scoresAndBboxBuffer[2]
                     val right = scoresAndBboxBuffer[3]
                     val bottom = scoresAndBboxBuffer[4]
-                    val isFaceDetected = (right - left >= 0.05f) && (bottom - top >= 0.05f) && (score >= 0.55f)
-                    val bbox = if (isFaceDetected) {
+                    val isFaceDetected = (right - left >= 0.05f) && (bottom - top >= 0.05f) && (score >= 0.50f)
+                    val isReal = isFaceDetected && (score >= 0.65f)
+                    val bbox = if (isFaceDetected && isReal) {
                         BoundingBox(
                             left = left,
                             top = top,
@@ -198,7 +199,7 @@ internal class AiEngineImpl(
                     }
                     return@withContext ShieldResult.Success(
                         LivenessDetectionResult(
-                            isRealFace = isFaceDetected && (score >= 0.70f),
+                            isRealFace = isReal,
                             livenessScore = score,
                             faceBounds = bbox,
                             inferenceLatencyMs = scoresAndBboxBuffer[5],
