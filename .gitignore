@@ -62,4 +62,6 @@ benchmark_artifacts/
 *.png
 *.mp4
 *.gif
+!app/src/main/res/**/*.png
+!app/src/main/ic_launcher-playstore.png
 
