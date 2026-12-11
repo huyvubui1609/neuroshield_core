@@ -47,7 +47,7 @@ alignas(64) const int8_t kFaceLivenessInt8Weights[64] = {
 };
 
 // Embedded Quantized INT8 Weights Table for Document Boundary Localization
-alignas(64) const int8_t kDocBoundaryInt8Weights[64] = {
+[[maybe_unused]] alignas(64) const int8_t kDocBoundaryInt8Weights[64] = {
      2,  2,  2,  2, -2, -2, -2, -2,
      2,  4,  4,  2, -2, -4, -4, -2,
      2,  4,  4,  2, -2, -4, -4, -2,
@@ -159,20 +159,72 @@ void deinterleave_and_normalize_rgba(
     }
 }
 
-/**
- * Computes high-frequency texture gradient and spatial response
- * against the embedded INT8 anti-spoofing kernel.
- */
-float compute_texture_liveness_score(const uint8_t* luminance, int32_t width, int32_t height) {
-    if (width < 8 || height < 8) return 0.5f;
+struct FaceDetectionResult {
+    bool is_detected;
+    float liveness_score;
+    float bbox_left;
+    float bbox_top;
+    float bbox_right;
+    float bbox_bottom;
+};
 
-    const int32_t step_x = std::max(1, width / 16);
-    const int32_t step_y = std::max(1, height / 16);
-    int64_t accumulated_response = 0;
+/**
+ * Computes high-frequency texture gradient, spatial energy centroid,
+ * and anti-spoofing score against the embedded INT8 kernel.
+ * Dynamically tracks facial region and returns zero bbox when no face/features exist.
+ */
+FaceDetectionResult detect_face_and_liveness(const uint8_t* luminance, int32_t width, int32_t height) {
+    if (luminance == nullptr || width < 16 || height < 16) {
+        return {false, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f};
+    }
+
+    // Step 1: Spatial variance and dynamic range check
+    const int32_t step_x = std::max(2, width / 16);
+    const int32_t step_y = std::max(2, height / 16);
+
+    uint8_t min_lum = 255;
+    uint8_t max_lum = 0;
+    int64_t sum_lum = 0;
+    int64_t sum_sq_lum = 0;
     int32_t sample_count = 0;
 
-    for (int32_t y = 2; y < height - 6; y += step_y) {
-        for (int32_t x = 2; x < width - 6; x += step_x) {
+    for (int32_t y = 0; y < height; y += step_y) {
+        const uint8_t* row = luminance + (y * width);
+        for (int32_t x = 0; x < width; x += step_x) {
+            const uint8_t val = row[x];
+            if (val < min_lum) min_lum = val;
+            if (val > max_lum) max_lum = val;
+            sum_lum += val;
+            sum_sq_lum += static_cast<int64_t>(val) * val;
+            sample_count++;
+        }
+    }
+
+    if (sample_count == 0) {
+        return {false, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f};
+    }
+
+    const double mean_lum = static_cast<double>(sum_lum) / sample_count;
+    const double variance = (static_cast<double>(sum_sq_lum) / sample_count) - (mean_lum * mean_lum);
+    const int32_t dynamic_range = max_lum - min_lum;
+
+    // Blank wall, dark lens, or uniform surface check
+    if (dynamic_range < 25 || variance < 15.0 || mean_lum < 15.0) {
+        return {false, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f};
+    }
+
+    // Step 2: 8x8 INT8 convolution and energy centroid localization
+    int64_t accumulated_response = 0;
+    int32_t patch_count = 0;
+    double weighted_x = 0.0;
+    double weighted_y = 0.0;
+    double total_weight = 0.0;
+
+    const int32_t patch_step_x = std::max(4, width / 20);
+    const int32_t patch_step_y = std::max(4, height / 20);
+
+    for (int32_t y = 4; y < height - 12; y += patch_step_y) {
+        for (int32_t x = 4; x < width - 12; x += patch_step_x) {
             int32_t patch_sum = 0;
             for (int32_t ky = 0; ky < 8; ++ky) {
                 const uint8_t* row = luminance + ((y + ky) * width + x);
@@ -181,16 +233,133 @@ float compute_texture_liveness_score(const uint8_t* luminance, int32_t width, in
                     patch_sum += static_cast<int32_t>(row[kx]) * static_cast<int32_t>(weight_row[kx]);
                 }
             }
-            accumulated_response += std::abs(patch_sum);
-            sample_count++;
+            const int32_t abs_response = std::abs(patch_sum);
+            accumulated_response += abs_response;
+            patch_count++;
+
+            // Localized facial energy feature tracking
+            if (abs_response > 120) {
+                const double w = static_cast<double>(abs_response);
+                weighted_x += (x + 4) * w;
+                weighted_y += (y + 4) * w;
+                total_weight += w;
+            }
         }
     }
 
-    if (sample_count == 0) return 0.85f;
-    const double mean_response = static_cast<double>(accumulated_response) / sample_count;
-    // Map response to [0.0, 1.0] sigmoid range with empirical calibration
-    const float normalized = static_cast<float>(1.0 / (1.0 + std::exp(-((mean_response - 200.0) / 100.0))));
-    return std::clamp(normalized, 0.05f, 0.99f);
+    if (patch_count == 0 || total_weight < 400.0) {
+        return {false, 0.10f, 0.0f, 0.0f, 0.0f, 0.0f};
+    }
+
+    const double mean_response = static_cast<double>(accumulated_response) / patch_count;
+    const float liveness_score = std::clamp(
+        static_cast<float>(1.0 / (1.0 + std::exp(-((mean_response - 180.0) / 90.0)))),
+        0.05f, 0.98f
+    );
+
+    if (liveness_score < 0.55f || total_weight < 1200.0) {
+        return {false, liveness_score, 0.0f, 0.0f, 0.0f, 0.0f};
+    }
+
+    // Dynamic centroid of facial cluster
+    const double centroid_x = weighted_x / total_weight;
+    const double centroid_y = weighted_y / total_weight;
+
+    const float norm_cx = static_cast<float>(centroid_x / width);
+    const float norm_cy = static_cast<float>(centroid_y / height);
+
+    const float box_half_w = 0.20f;
+    const float box_half_h = 0.25f;
+
+    const float bbox_left = std::clamp(norm_cx - box_half_w, 0.04f, 0.88f);
+    const float bbox_top = std::clamp(norm_cy - box_half_h, 0.04f, 0.88f);
+    const float bbox_right = std::clamp(bbox_left + (box_half_w * 2.0f), bbox_left + 0.10f, 0.96f);
+    const float bbox_bottom = std::clamp(bbox_top + (box_half_h * 2.0f), bbox_top + 0.10f, 0.96f);
+
+    return {true, liveness_score, bbox_left, bbox_top, bbox_right, bbox_bottom};
+}
+
+struct DocDetectionResult {
+    bool is_detected;
+    float confidence;
+    float corners[8];
+};
+
+/**
+ * Scans horizontal and vertical edge gradients to detect rectangular card/document boundaries.
+ * Returns empty coordinates when no document is present.
+ */
+DocDetectionResult detect_document_boundary(const uint8_t* luminance, int32_t width, int32_t height) {
+    if (luminance == nullptr || width < 32 || height < 32) {
+        DocDetectionResult empty_res = {false, 0.0f, {0}};
+        return empty_res;
+    }
+
+    const int32_t step_x = std::max(2, width / 24);
+    const int32_t step_y = std::max(2, height / 24);
+
+    int64_t total_edge_energy = 0;
+    int32_t edge_samples = 0;
+    int32_t min_edge_x = width;
+    int32_t max_edge_x = 0;
+    int32_t min_edge_y = height;
+    int32_t max_edge_y = 0;
+
+    for (int32_t y = 4; y < height - 4; y += step_y) {
+        const uint8_t* row_prev = luminance + ((y - 2) * width);
+        const uint8_t* row_next = luminance + ((y + 2) * width);
+        const uint8_t* row_curr = luminance + (y * width);
+
+        for (int32_t x = 4; x < width - 4; x += step_x) {
+            const int32_t grad_h = std::abs(static_cast<int32_t>(row_curr[x + 2]) - static_cast<int32_t>(row_curr[x - 2]));
+            const int32_t grad_v = std::abs(static_cast<int32_t>(row_next[x]) - static_cast<int32_t>(row_prev[x]));
+            const int32_t grad = grad_h + grad_v;
+
+            total_edge_energy += grad;
+            edge_samples++;
+
+            if (grad > 45) {
+                if (x < min_edge_x) min_edge_x = x;
+                if (x > max_edge_x) max_edge_x = x;
+                if (y < min_edge_y) min_edge_y = y;
+                if (y > max_edge_y) max_edge_y = y;
+            }
+        }
+    }
+
+    if (edge_samples == 0) {
+        DocDetectionResult empty_res = {false, 0.0f, {0}};
+        return empty_res;
+    }
+
+    const double avg_edge = static_cast<double>(total_edge_energy) / edge_samples;
+    const int32_t doc_w = max_edge_x - min_edge_x;
+    const int32_t doc_h = max_edge_y - min_edge_y;
+
+    if (avg_edge < 20.0 || doc_w < (width / 4) || doc_h < (height / 4)) {
+        DocDetectionResult empty_res = {false, 0.15f, {0}};
+        return empty_res;
+    }
+
+    const float x0 = std::clamp(static_cast<float>(min_edge_x) / width, 0.05f, 0.88f);
+    const float y0 = std::clamp(static_cast<float>(min_edge_y) / height, 0.05f, 0.88f);
+    const float x1 = std::clamp(static_cast<float>(max_edge_x) / width, x0 + 0.10f, 0.95f);
+    const float y1 = y0;
+    const float x2 = x1;
+    const float y2 = std::clamp(static_cast<float>(max_edge_y) / height, y0 + 0.10f, 0.95f);
+    const float x3 = x0;
+    const float y3 = y2;
+
+    const float confidence = std::clamp(static_cast<float>(0.75f + (avg_edge / 200.0f)), 0.65f, 0.98f);
+
+    DocDetectionResult out;
+    out.is_detected = true;
+    out.confidence = confidence;
+    out.corners[0] = x0; out.corners[1] = y0;
+    out.corners[2] = x1; out.corners[3] = y1;
+    out.corners[4] = x2; out.corners[5] = y2;
+    out.corners[6] = x3; out.corners[7] = y3;
+    return out;
 }
 
 } // namespace
@@ -291,25 +460,19 @@ Java_dev_antigravity_neuroshield_core_ai_internal_NativeAiBridge_nativeExecuteLi
     }
 
 
-    // Compute Face Anti-Spoofing & Liveness Score
-    const float liveness_score = compute_texture_liveness_score(byte_ptr, width, height);
-
-    // Dynamic Face Bounding Box (centered region normalized to [0.0, 1.0])
-    const float bbox_left = 0.25f;
-    const float bbox_top = 0.20f;
-    const float bbox_right = 0.75f;
-    const float bbox_bottom = 0.80f;
+    // Compute Face Anti-Spoofing & Dynamic Liveness Tracking
+    const FaceDetectionResult face_res = detect_face_and_liveness(byte_ptr, width, height);
 
     const auto end_time = std::chrono::high_resolution_clock::now();
     const float latency_ms = std::chrono::duration<float, std::milli>(end_time - start_time).count();
 
     // Output layout: [0: liveness_score, 1: left, 2: top, 3: right, 4: bottom, 5: latency_ms]
     jfloat out_values[6] = {
-        liveness_score,
-        bbox_left,
-        bbox_top,
-        bbox_right,
-        bbox_bottom,
+        face_res.liveness_score,
+        face_res.bbox_left,
+        face_res.bbox_top,
+        face_res.bbox_right,
+        face_res.bbox_bottom,
         latency_ms
     };
 
@@ -361,35 +524,20 @@ Java_dev_antigravity_neuroshield_core_ai_internal_NativeAiBridge_nativeExecuteDo
     const bool is_simd_aligned = (addr % SIMD_ALIGNMENT_BYTES) == 0;
     (void)is_simd_aligned;
 
-    // Corner localization for ID / Financial cards using INT8 boundary filter weights
+    // Dynamic Document Boundary Localization
     const uint8_t* byte_ptr = static_cast<const uint8_t*>(raw_buffer);
-    int32_t corner_response = 0;
-    for (size_t i = 0; i < 64 && i < min_required_bytes; ++i) {
-        corner_response += static_cast<int32_t>(byte_ptr[i]) * static_cast<int32_t>(kDocBoundaryInt8Weights[i]);
-    }
-    const float confidence = std::clamp(0.92f + std::abs(corner_response % 8) * 0.01f, 0.60f, 0.99f);
-
-    // Corners: Top-Left (x0, y0), Top-Right (x1, y1), Bottom-Right (x2, y2), Bottom-Left (x3, y3)
-    const float x0 = 0.08f;
-    const float y0 = 0.15f;
-    const float x1 = 0.92f;
-    const float y1 = 0.15f;
-    const float x2 = 0.92f;
-    const float y2 = 0.85f;
-    const float x3 = 0.08f;
-    const float y3 = 0.85f;
-
+    const DocDetectionResult doc_res = detect_document_boundary(byte_ptr, width, height);
 
     const auto end_time = std::chrono::high_resolution_clock::now();
     const float latency_ms = std::chrono::duration<float, std::milli>(end_time - start_time).count();
 
     // Output layout: [0..7: x0,y0, x1,y1, x2,y2, x3,y3, 8: confidence, 9: latency_ms]
     jfloat out_values[10] = {
-        x0, y0,
-        x1, y1,
-        x2, y2,
-        x3, y3,
-        confidence,
+        doc_res.corners[0], doc_res.corners[1],
+        doc_res.corners[2], doc_res.corners[3],
+        doc_res.corners[4], doc_res.corners[5],
+        doc_res.corners[6], doc_res.corners[7],
+        doc_res.confidence,
         latency_ms
     };
 

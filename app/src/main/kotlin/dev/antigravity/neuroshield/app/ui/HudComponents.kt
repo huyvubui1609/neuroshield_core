@@ -366,92 +366,95 @@ fun CameraViewportSurface(
                 }
             }
 
-            // Pinned corner telemetry (Top-Left FPS sparkline)
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(8.dp)
-                    .background(BackgroundCarbon.copy(alpha = 0.8f))
-                    .border(BorderStroke(1.dp, OutlineBorder))
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            ) {
-                Text(
-                    text = "${"%.1f".format(Locale.US, currentFps)} FPS | ${"%.1f".format(Locale.US, frameDurationMs)}ms",
-                    color = if (currentFps >= 55f) StatusClean else StatusWarning,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            // Camera Facing Toggle Pill (Top-Center)
-            Box(
+            // HUD Top Telemetry & Controls Row
+            Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 8.dp)
-                    .background(BackgroundCarbon.copy(alpha = 0.85f))
-                    .border(BorderStroke(1.dp, OutlineBorder), RoundedCornerShape(2.dp))
-                    .clickable { onToggleCameraFacing() }
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = if (isFrontCamera) "📷 FRONT (FACE) [TAP: SWITCH]" else "📷 BACK (DOC) [TAP: SWITCH]",
-                    color = AccentNpu,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            // Pinned active silicon accelerator (Top-Right)
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .background(BackgroundCarbon.copy(alpha = 0.8f))
-                    .border(
-                        BorderStroke(
-                            1.dp,
-                            when (activeAccelerator) {
-                                AcceleratorType.NPU_NNAPI -> AccentNpu
-                                AcceleratorType.GPU_VULKAN -> AccentGpu
-                                else -> AccentCpu
-                            }
-                        )
-                    )
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            ) {
-                Text(
-                    text = activeAccelerator.name,
-                    color = when (activeAccelerator) {
-                        AcceleratorType.NPU_NNAPI -> AccentNpu
-                        AcceleratorType.GPU_VULKAN -> AccentGpu
-                        else -> AccentCpu
-                    },
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            // Pinned AI Vision tracking status (Bottom-Center)
-            if (faceBounds != null || documentCorners.isNotEmpty()) {
+                // FPS & Frame Duration
                 Box(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 8.dp)
                         .background(BackgroundCarbon.copy(alpha = 0.85f))
-                        .border(BorderStroke(1.dp, StatusClean))
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                        .border(BorderStroke(1.dp, OutlineBorder))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = "● LOCAL AI VISION: TARGET LOCKED",
-                        color = StatusClean,
+                        text = "${"%.1f".format(Locale.US, currentFps)} FPS | ${"%.1f".format(Locale.US, frameDurationMs)}ms",
+                        color = if (currentFps >= 55f) StatusClean else StatusWarning,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
+
+                // Camera Facing Toggle Pill
+                Box(
+                    modifier = Modifier
+                        .background(BackgroundCarbon.copy(alpha = 0.85f))
+                        .border(BorderStroke(1.dp, OutlineBorder), RoundedCornerShape(2.dp))
+                        .clickable { onToggleCameraFacing() }
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = if (isFrontCamera) "📷 FRONT" else "📷 BACK",
+                        color = AccentNpu,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                // Pinned active silicon accelerator
+                Box(
+                    modifier = Modifier
+                        .background(BackgroundCarbon.copy(alpha = 0.85f))
+                        .border(
+                            BorderStroke(
+                                1.dp,
+                                when (activeAccelerator) {
+                                    AcceleratorType.NPU_NNAPI -> AccentNpu
+                                    AcceleratorType.GPU_VULKAN -> AccentGpu
+                                    else -> AccentCpu
+                                }
+                            )
+                        )
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = activeAccelerator.name,
+                        color = when (activeAccelerator) {
+                            AcceleratorType.NPU_NNAPI -> AccentNpu
+                            AcceleratorType.GPU_VULKAN -> AccentGpu
+                            else -> AccentCpu
+                        },
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            // Pinned AI Vision tracking status (Bottom-Center)
+            val isTargetLocked = (faceBounds != null || documentCorners.isNotEmpty())
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 8.dp)
+                    .background(BackgroundCarbon.copy(alpha = 0.85f))
+                    .border(BorderStroke(1.dp, if (isTargetLocked) StatusClean else TextSecondary))
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = if (isTargetLocked) "● LOCAL AI VISION: TARGET LOCKED" else "○ LOCAL AI VISION: SEARCHING...",
+                    color = if (isTargetLocked) StatusClean else TextSecondary,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }

@@ -139,14 +139,24 @@ internal class AiEngineImpl(
 
             if (code == NativeAiBridge.AI_SUCCESS) {
                 val score = scoresAndBboxBuffer[0]
-                val bbox = BoundingBox(
-                    left = scoresAndBboxBuffer[1],
-                    top = scoresAndBboxBuffer[2],
-                    right = scoresAndBboxBuffer[3],
-                    bottom = scoresAndBboxBuffer[4]
-                )
+                val left = scoresAndBboxBuffer[1]
+                val top = scoresAndBboxBuffer[2]
+                val right = scoresAndBboxBuffer[3]
+                val bottom = scoresAndBboxBuffer[4]
                 val latency = scoresAndBboxBuffer[5]
-                val isReal = score >= 0.70f
+
+                val isFaceDetected = (right - left >= 0.05f) && (bottom - top >= 0.05f) && (score >= 0.55f)
+                val bbox = if (isFaceDetected) {
+                    BoundingBox(
+                        left = left,
+                        top = top,
+                        right = right,
+                        bottom = bottom
+                    )
+                } else {
+                    null
+                }
+                val isReal = isFaceDetected && (score >= 0.70f)
 
                 return@withContext ShieldResult.Success(
                     LivenessDetectionResult(
@@ -171,15 +181,24 @@ internal class AiEngineImpl(
                 )
                 if (retryCode == NativeAiBridge.AI_SUCCESS) {
                     val score = scoresAndBboxBuffer[0]
-                    val bbox = BoundingBox(
-                        left = scoresAndBboxBuffer[1],
-                        top = scoresAndBboxBuffer[2],
-                        right = scoresAndBboxBuffer[3],
-                        bottom = scoresAndBboxBuffer[4]
-                    )
+                    val left = scoresAndBboxBuffer[1]
+                    val top = scoresAndBboxBuffer[2]
+                    val right = scoresAndBboxBuffer[3]
+                    val bottom = scoresAndBboxBuffer[4]
+                    val isFaceDetected = (right - left >= 0.05f) && (bottom - top >= 0.05f) && (score >= 0.55f)
+                    val bbox = if (isFaceDetected) {
+                        BoundingBox(
+                            left = left,
+                            top = top,
+                            right = right,
+                            bottom = bottom
+                        )
+                    } else {
+                        null
+                    }
                     return@withContext ShieldResult.Success(
                         LivenessDetectionResult(
-                            isRealFace = score >= 0.70f,
+                            isRealFace = isFaceDetected && (score >= 0.70f),
                             livenessScore = score,
                             faceBounds = bbox,
                             inferenceLatencyMs = scoresAndBboxBuffer[5],
@@ -253,15 +272,19 @@ internal class AiEngineImpl(
             )
 
             if (code == NativeAiBridge.AI_SUCCESS) {
-                val corners = listOf(
-                    Point2D(cornersBuffer[0], cornersBuffer[1]),
-                    Point2D(cornersBuffer[2], cornersBuffer[3]),
-                    Point2D(cornersBuffer[4], cornersBuffer[5]),
-                    Point2D(cornersBuffer[6], cornersBuffer[7])
-                )
                 val confidence = cornersBuffer[8]
                 val latency = cornersBuffer[9]
-                val isDetected = confidence >= 0.60f
+                val isDetected = confidence >= 0.60f && (cornersBuffer[2] > cornersBuffer[0])
+                val corners = if (isDetected) {
+                    listOf(
+                        Point2D(cornersBuffer[0], cornersBuffer[1]),
+                        Point2D(cornersBuffer[2], cornersBuffer[3]),
+                        Point2D(cornersBuffer[4], cornersBuffer[5]),
+                        Point2D(cornersBuffer[6], cornersBuffer[7])
+                    )
+                } else {
+                    emptyList()
+                }
 
                 return@withContext ShieldResult.Success(
                     DocumentBoundaryResult(
@@ -283,16 +306,22 @@ internal class AiEngineImpl(
                     cornersBuffer
                 )
                 if (retryCode == NativeAiBridge.AI_SUCCESS) {
-                    val corners = listOf(
-                        Point2D(cornersBuffer[0], cornersBuffer[1]),
-                        Point2D(cornersBuffer[2], cornersBuffer[3]),
-                        Point2D(cornersBuffer[4], cornersBuffer[5]),
-                        Point2D(cornersBuffer[6], cornersBuffer[7])
-                    )
+                    val confidence = cornersBuffer[8]
+                    val isDetected = confidence >= 0.60f && (cornersBuffer[2] > cornersBuffer[0])
+                    val corners = if (isDetected) {
+                        listOf(
+                            Point2D(cornersBuffer[0], cornersBuffer[1]),
+                            Point2D(cornersBuffer[2], cornersBuffer[3]),
+                            Point2D(cornersBuffer[4], cornersBuffer[5]),
+                            Point2D(cornersBuffer[6], cornersBuffer[7])
+                        )
+                    } else {
+                        emptyList()
+                    }
                     return@withContext ShieldResult.Success(
                         DocumentBoundaryResult(
-                            isDetected = cornersBuffer[8] >= 0.60f,
-                            confidence = cornersBuffer[8],
+                            isDetected = isDetected,
+                            confidence = confidence,
                             corners = corners,
                             inferenceLatencyMs = cornersBuffer[9],
                             acceleratorUsed = _activeAccelerator.value

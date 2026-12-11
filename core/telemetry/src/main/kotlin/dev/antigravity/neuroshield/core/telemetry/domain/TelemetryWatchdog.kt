@@ -25,6 +25,11 @@ interface TelemetryWatchdog {
     val latestMemorySnapshot: StateFlow<MemoryAllocationSnapshot?>
 
     /**
+     * Real-time frame metrics report updated continuously from Window frame metrics listener.
+     */
+    val latestFrameReport: StateFlow<FrameMetricsReport?>
+
+    /**
      * StateFlow exposing real-time allocation velocity and memory metrics.
      */
     val allocationMetrics: StateFlow<AllocationMetrics?> get() = latestMemorySnapshot

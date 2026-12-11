@@ -69,6 +69,9 @@ internal class TelemetryWatchdogImpl(
     private val _latestMemorySnapshot = MutableStateFlow<MemoryAllocationSnapshot?>(null)
     override val latestMemorySnapshot: StateFlow<MemoryAllocationSnapshot?> = _latestMemorySnapshot.asStateFlow()
 
+    private val _latestFrameReport = MutableStateFlow<FrameMetricsReport?>(null)
+    override val latestFrameReport: StateFlow<FrameMetricsReport?> = _latestFrameReport.asStateFlow()
+
     // Concurrency isolation: dedicated background HandlerThread
     private val handlerThread: HandlerThread by lazy {
         HandlerThread(HANDLER_THREAD_NAME, try { Process.THREAD_PRIORITY_BACKGROUND } catch (_: Throwable) { 10 }).apply {
@@ -140,6 +143,8 @@ internal class TelemetryWatchdogImpl(
                     totalDurationMs = totalMs,
                     isJank = isJank
                 )
+
+                _latestFrameReport.value = report
 
                 if (isJank || dropCount > 0) {
                     _telemetryEvents.tryEmit(TelemetryEvent.FrameDrop(report))

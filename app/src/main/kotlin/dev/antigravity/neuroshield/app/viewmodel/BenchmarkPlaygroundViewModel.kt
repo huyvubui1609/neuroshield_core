@@ -85,6 +85,13 @@ class BenchmarkPlaygroundViewModel(
             }
         }
 
+        // Collect continuous frame metrics and compute live rolling FPS
+        viewModelScope.launch(dispatcherProvider.default) {
+            telemetryWatchdog.latestFrameReport.collect { report ->
+                report?.let { onFrameMetricsReceived(it) }
+            }
+        }
+
         viewModelScope.launch(dispatcherProvider.default) {
             telemetryWatchdog.telemetryEvents.collect { event ->
                 when (event) {
@@ -164,7 +171,11 @@ class BenchmarkPlaygroundViewModel(
                         it.copy(
                             detectedFaceBounds = d.faceBounds,
                             detectedDocumentCorners = emptyList(),
-                            statusMessage = "LIVE AI // Face Liveness: ${"%.1f".format(d.livenessScore * 100)}% (${if (d.isRealFace) "AUTHENTIC" else "SPOOF"}) | Latency: ${"%.2f".format(d.inferenceLatencyMs)}ms"
+                            statusMessage = if (d.faceBounds != null) {
+                                "LIVE AI // Face Liveness: ${"%.1f".format(d.livenessScore * 100)}% (${if (d.isRealFace) "AUTHENTIC" else "SPOOF"}) | Latency: ${"%.2f".format(d.inferenceLatencyMs)}ms"
+                            } else {
+                                "LIVE AI // Face: SEARCHING... | Latency: ${"%.2f".format(d.inferenceLatencyMs)}ms"
+                            }
                         )
                     }
                 }
@@ -178,7 +189,11 @@ class BenchmarkPlaygroundViewModel(
                         it.copy(
                             detectedFaceBounds = null,
                             detectedDocumentCorners = d.corners,
-                            statusMessage = "LIVE AI // Doc Quad: ${if (d.isDetected) "LOCKED" else "SEARCHING"} (${d.corners.size} pts) | Latency: ${"%.2f".format(d.inferenceLatencyMs)}ms"
+                            statusMessage = if (d.isDetected) {
+                                "LIVE AI // Doc Quad: LOCKED (${d.corners.size} pts) | Latency: ${"%.2f".format(d.inferenceLatencyMs)}ms"
+                            } else {
+                                "LIVE AI // Doc Quad: SEARCHING... | Latency: ${"%.2f".format(d.inferenceLatencyMs)}ms"
+                            }
                         )
                     }
                 }

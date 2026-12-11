@@ -133,10 +133,12 @@ class BenchmarkPlaygroundViewModelUnitTest {
 
     private val fakeTelemetryEvents = MutableSharedFlow<TelemetryEvent>()
     private val fakeMemorySnapshot = MutableStateFlow<MemoryAllocationSnapshot?>(null)
+    private val fakeFrameReport = MutableStateFlow<FrameMetricsReport?>(null)
 
     private val fakeTelemetryWatchdog = object : TelemetryWatchdog {
         override val telemetryEvents: SharedFlow<TelemetryEvent> = fakeTelemetryEvents
         override val latestMemorySnapshot: StateFlow<MemoryAllocationSnapshot?> = fakeMemorySnapshot
+        override val latestFrameReport: StateFlow<FrameMetricsReport?> = fakeFrameReport
         override fun startWindowFrameTracking(activity: android.app.Activity): ShieldResult<Unit> =
             ShieldResult.Success(Unit)
         override fun stopWindowFrameTracking(activity: android.app.Activity): ShieldResult<Unit> =
@@ -230,5 +232,31 @@ class BenchmarkPlaygroundViewModelUnitTest {
         val state = viewModel.uiState.value
         assertEquals(50.0f, state.jankRatePercent, 0.1f)
         assertEquals(25.0f, state.latestFrameReport?.totalDurationMs)
+    }
+
+    @Test
+    fun `streaming latestFrameReport updates averageFps and frame metrics dynamically`() = runTest(testDispatcher) {
+        val viewModel = BenchmarkPlaygroundViewModel(
+            aiEngine = fakeAiEngine,
+            securityShield = fakeSecurityShield,
+            cryptoVault = fakeCryptoVault,
+            telemetryWatchdog = fakeTelemetryWatchdog,
+            dispatcherProvider = testDispatcherProvider
+        )
+
+        // 120Hz frame (8.33ms)
+        fakeFrameReport.value = FrameMetricsReport(
+            frameState = FrameState.Normal(8_333_333L),
+            uiDurationMs = 3.0f,
+            gpuDurationMs = 5.3f,
+            totalDurationMs = 8.33f,
+            isJank = false
+        )
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertNotNull(state.latestFrameReport)
+        assertEquals(8.33f, state.latestFrameReport?.totalDurationMs)
+        assertTrue("Expected > 100 FPS for 8.33ms frames, got ${state.averageFps}", state.averageFps > 100f)
     }
 }

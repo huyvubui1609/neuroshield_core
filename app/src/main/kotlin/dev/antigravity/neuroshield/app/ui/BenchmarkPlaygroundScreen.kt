@@ -25,6 +25,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.antigravity.neuroshield.app.theme.BackgroundCarbon
@@ -107,13 +108,14 @@ fun BenchmarkPlaygroundScreen(
                 allocationMetrics = state.allocationMetrics
             )
 
-            // Terminal Telemetry Console Log
+            // Terminal Telemetry Console Log (Fixed 60dp height to eliminate HUD button jumping)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(60.dp)
                     .background(SurfaceDark)
                     .border(BorderStroke(1.dp, OutlineBorder))
-                    .padding(8.dp)
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
                 Column {
                     Text(
@@ -128,7 +130,9 @@ fun BenchmarkPlaygroundScreen(
                         color = TextPrimary,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp,
-                        lineHeight = 15.sp
+                        lineHeight = 15.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
