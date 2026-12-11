@@ -56,3 +56,10 @@ Thumbs.db
 # CMake / NDK build artifacts
 .cxx/
 .externalNativeBuild/
+
+# Benchmark artifacts & captures
+benchmark_artifacts/
+*.png
+*.mp4
+*.gif
+

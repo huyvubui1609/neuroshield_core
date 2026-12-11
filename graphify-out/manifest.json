@@ -1,0 +1,350 @@
+{
+  "app/build.gradle.kts": {
+    "mtime": 1797015496.1024354,
+    "seen": 1797016263.672585,
+    "ast_hash": "943d8b15ed88d8b085b4769509277f29",
+    "semantic_hash": ""
+  },
+  "app/src/main/kotlin/dev/antigravity/neuroshield/app/MainActivity.kt": {
+    "mtime": 1797015428.7647612,
+    "seen": 1797016263.672585,
+    "ast_hash": "639fcb298aa922b320b462bd62407e7e",
+    "semantic_hash": ""
+  },
+  "app/src/main/kotlin/dev/antigravity/neuroshield/app/export/BenchmarkReportExporter.kt": {
+    "mtime": 1797015213.4317224,
+    "seen": 1797016263.672585,
+    "ast_hash": "c490c32fd5db7a7dc32cd847e1606b9b",
+    "semantic_hash": ""
+  },
+  "app/src/main/kotlin/dev/antigravity/neuroshield/app/theme/NeuroShieldTheme.kt": {
+    "mtime": 1797015364.341003,
+    "seen": 1797016263.672585,
+    "ast_hash": "c73184307e8a9cd980928bcc4ac5f0d1",
+    "semantic_hash": ""
+  },
+  "app/src/main/kotlin/dev/antigravity/neuroshield/app/ui/BenchmarkPlaygroundScreen.kt": {
+    "mtime": 1797015408.8038263,
+    "seen": 1797016263.672585,
+    "ast_hash": "1af241b0598d998cf655ae608deca09a",
+    "semantic_hash": ""
+  },
+  "app/src/main/kotlin/dev/antigravity/neuroshield/app/ui/HudComponents.kt": {
+    "mtime": 1797015398.0560603,
+    "seen": 1797016263.672585,
+    "ast_hash": "d5aa656908cb960cda48c4655c17a427",
+    "semantic_hash": ""
+  },
+  "app/src/main/kotlin/dev/antigravity/neuroshield/app/viewmodel/BenchmarkPlaygroundViewModel.kt": {
+    "mtime": 1797015293.5514884,
+    "seen": 1797016263.672585,
+    "ast_hash": "0d4d61df32baca76730fdee215b35e0f",
+    "semantic_hash": ""
+  },
+  "app/src/test/kotlin/dev/antigravity/neuroshield/app/export/BenchmarkReportExporterUnitTest.kt": {
+    "mtime": 1797015503.933644,
+    "seen": 1797016263.672585,
+    "ast_hash": "8c251c79b3a6959d23935cb9fa5e0e05",
+    "semantic_hash": ""
+  },
+  "app/src/test/kotlin/dev/antigravity/neuroshield/app/viewmodel/BenchmarkPlaygroundViewModelUnitTest.kt": {
+    "mtime": 1797015522.5464923,
+    "seen": 1797016263.672585,
+    "ast_hash": "901c7c7b40e40dfadf98b38d93d6520f",
+    "semantic_hash": ""
+  },
+  "build.gradle.kts": {
+    "mtime": 1796575229.7415917,
+    "seen": 1797016263.672585,
+    "ast_hash": "49ea87f5d20811476cc814e03e002c48",
+    "semantic_hash": ""
+  },
+  "core/ai/build.gradle.kts": {
+    "mtime": 1796916076.87012,
+    "seen": 1797016263.672585,
+    "ast_hash": "70693550885666b14fb43b0f2b2513ad",
+    "semantic_hash": ""
+  },
+  "core/ai/src/main/cpp/neuroshield_ai_jni.cpp": {
+    "mtime": 1797013573.4247005,
+    "seen": 1797016263.672585,
+    "ast_hash": "e711c239a1b11503b0cf17405af64f2c",
+    "semantic_hash": ""
+  },
+  "core/ai/src/main/cpp/neuroshield_ai_jni.h": {
+    "mtime": 1797013110.118052,
+    "seen": 1797016263.672585,
+    "ast_hash": "b1a66b8da20bb4f927c774b447188943",
+    "semantic_hash": ""
+  },
+  "core/ai/src/main/kotlin/dev/antigravity/neuroshield/core/ai/domain/AiEngine.kt": {
+    "mtime": 1797013214.4115324,
+    "seen": 1797016263.672585,
+    "ast_hash": "365ea04268051ba325d81025a403c607",
+    "semantic_hash": ""
+  },
+  "core/ai/src/main/kotlin/dev/antigravity/neuroshield/core/ai/domain/AiModels.kt": {
+    "mtime": 1797013206.217814,
+    "seen": 1797016263.672585,
+    "ast_hash": "dc5f0c1dcc48324051d896ca0a1e8e43",
+    "semantic_hash": ""
+  },
+  "core/ai/src/main/kotlin/dev/antigravity/neuroshield/core/ai/internal/AcceleratorRouter.kt": {
+    "mtime": 1797013257.7148395,
+    "seen": 1797016263.672585,
+    "ast_hash": "4de9310fa79e21c55ceb080d76c9603e",
+    "semantic_hash": ""
+  },
+  "core/ai/src/main/kotlin/dev/antigravity/neuroshield/core/ai/internal/AiEngineImpl.kt": {
+    "mtime": 1797013298.1231875,
+    "seen": 1797016263.672585,
+    "ast_hash": "c27e13ff9513867fc90a20586ecf3fa1",
+    "semantic_hash": ""
+  },
+  "core/ai/src/main/kotlin/dev/antigravity/neuroshield/core/ai/internal/NativeAiBridge.kt": {
+    "mtime": 1797013242.4995487,
+    "seen": 1797016263.672585,
+    "ast_hash": "864528084a16df361c5139bd263a17e2",
+    "semantic_hash": ""
+  },
+  "core/ai/src/test/kotlin/dev/antigravity/neuroshield/core/ai/domain/AiEngineTest.kt": {
+    "mtime": 1797013327.7468855,
+    "seen": 1797016263.672585,
+    "ast_hash": "bd5ee72c439b876b65120ccd1de3122d",
+    "semantic_hash": ""
+  },
+  "core/ai/src/test/kotlin/dev/antigravity/neuroshield/core/ai/domain/BenchmarkSuiteTest.kt": {
+    "mtime": 1797013336.1036656,
+    "seen": 1797016263.672585,
+    "ast_hash": "1d325e92d10af57d5a60a4059eac4ad7",
+    "semantic_hash": ""
+  },
+  "core/ai/src/test/kotlin/dev/antigravity/neuroshield/core/ai/internal/AcceleratorRouterTest.kt": {
+    "mtime": 1797013314.8656619,
+    "seen": 1797016263.672585,
+    "ast_hash": "32d591a7b5b6a21c127734ad7186defb",
+    "semantic_hash": ""
+  },
+  "core/ai/src/test/kotlin/dev/antigravity/neuroshield/core/ai/internal/NativeAiBridgeTest.kt": {
+    "mtime": 1797013344.1024768,
+    "seen": 1797016263.672585,
+    "ast_hash": "39c79657cac4e8add01703819f6eb1cf",
+    "semantic_hash": ""
+  },
+  "core/common/build.gradle.kts": {
+    "mtime": 1796916073.214162,
+    "seen": 1797016263.672585,
+    "ast_hash": "7e08d9be5f2eafb9bbb725d6c89eb058",
+    "semantic_hash": ""
+  },
+  "core/common/src/main/kotlin/dev/antigravity/neuroshield/core/common/buffer/DirectBufferWrapper.kt": {
+    "mtime": 1796916151.4805493,
+    "seen": 1797016263.672585,
+    "ast_hash": "7c95555da70e8e49e8225e72f1927ecc",
+    "semantic_hash": ""
+  },
+  "core/common/src/main/kotlin/dev/antigravity/neuroshield/core/common/domain/DirectBufferWrapper.kt": {
+    "mtime": 1796919754.0068696,
+    "seen": 1797016263.672585,
+    "ast_hash": "34eeec0dd773bd24025cd863bf71f649",
+    "semantic_hash": ""
+  },
+  "core/common/src/main/kotlin/dev/antigravity/neuroshield/core/common/domain/DispatcherProvider.kt": {
+    "mtime": 1796916124.1026824,
+    "seen": 1797016263.672585,
+    "ast_hash": "6e063cc8913229aa57110c0603d38936",
+    "semantic_hash": ""
+  },
+  "core/common/src/main/kotlin/dev/antigravity/neuroshield/core/common/domain/ShieldResult.kt": {
+    "mtime": 1796919726.3166683,
+    "seen": 1797016263.672585,
+    "ast_hash": "3685e4412cf50cc1d4f411594f04e879",
+    "semantic_hash": ""
+  },
+  "core/common/src/test/kotlin/dev/antigravity/neuroshield/core/common/buffer/DirectBufferWrapperBufferPackageTest.kt": {
+    "mtime": 1796917301.088506,
+    "seen": 1797016263.672585,
+    "ast_hash": "4710944752026a5dfc85a2eeffa3a442",
+    "semantic_hash": ""
+  },
+  "core/common/src/test/kotlin/dev/antigravity/neuroshield/core/common/domain/DirectBufferWrapperTest.kt": {
+    "mtime": 1796916217.8736284,
+    "seen": 1797016263.672585,
+    "ast_hash": "5662608494dc4d023bee5f01afb5d0fc",
+    "semantic_hash": ""
+  },
+  "core/common/src/test/kotlin/dev/antigravity/neuroshield/core/common/domain/DispatcherProviderTest.kt": {
+    "mtime": 1796916208.54599,
+    "seen": 1797016263.672585,
+    "ast_hash": "f7ab33b7fc90a544d956d257adf42b6b",
+    "semantic_hash": ""
+  },
+  "core/common/src/test/kotlin/dev/antigravity/neuroshield/core/common/domain/ShieldResultTest.kt": {
+    "mtime": 1796919828.556128,
+    "seen": 1797016263.672585,
+    "ast_hash": "b04bf1d135f984c38c8026062998ff5d",
+    "semantic_hash": ""
+  },
+  "core/security/build.gradle.kts": {
+    "mtime": 1796916080.5845668,
+    "seen": 1797016263.672585,
+    "ast_hash": "355b7775c530a9ae3d6d8071a2f527b6",
+    "semantic_hash": ""
+  },
+  "core/security/src/main/cpp/neuroshield_security_jni.cpp": {
+    "mtime": 1796922347.0807776,
+    "seen": 1797016263.672585,
+    "ast_hash": "8904e9e49a757da7a8310c7e5370c0a1",
+    "semantic_hash": ""
+  },
+  "core/security/src/main/cpp/neuroshield_security_jni.h": {
+    "mtime": 1796922273.2286747,
+    "seen": 1797016263.672585,
+    "ast_hash": "8dfe9ec0c3583fca245226ab32984a81",
+    "semantic_hash": ""
+  },
+  "core/security/src/main/kotlin/dev/antigravity/neuroshield/core/security/domain/CryptoVault.kt": {
+    "mtime": 1796922504.6644368,
+    "seen": 1797016263.672585,
+    "ast_hash": "6896af7e5ac1b1b2a422643ded1b5fd5",
+    "semantic_hash": ""
+  },
+  "core/security/src/main/kotlin/dev/antigravity/neuroshield/core/security/domain/SecurityModels.kt": {
+    "mtime": 1796922498.1001897,
+    "seen": 1797016263.672585,
+    "ast_hash": "c7085ddfcf99061d2e6fc4aed8c2af16",
+    "semantic_hash": ""
+  },
+  "core/security/src/main/kotlin/dev/antigravity/neuroshield/core/security/domain/SecurityShield.kt": {
+    "mtime": 1796922510.7067287,
+    "seen": 1797016263.672585,
+    "ast_hash": "3365ff20cd277af8d531f9d8adb77922",
+    "semantic_hash": ""
+  },
+  "core/security/src/main/kotlin/dev/antigravity/neuroshield/core/security/internal/CryptoVaultImpl.kt": {
+    "mtime": 1796922552.7907116,
+    "seen": 1797016263.672585,
+    "ast_hash": "efc4e75acad7c9d4e3570ea5fd4b1e58",
+    "semantic_hash": ""
+  },
+  "core/security/src/main/kotlin/dev/antigravity/neuroshield/core/security/internal/NativeSecurityBridge.kt": {
+    "mtime": 1796922418.511683,
+    "seen": 1797016263.672585,
+    "ast_hash": "570699d8b805482fe493e8ba74689517",
+    "semantic_hash": ""
+  },
+  "core/security/src/main/kotlin/dev/antigravity/neuroshield/core/security/internal/SecurityShieldImpl.kt": {
+    "mtime": 1796922762.2567177,
+    "seen": 1797016263.672585,
+    "ast_hash": "b96ebed06df0f3b1de0f194e241a9278",
+    "semantic_hash": ""
+  },
+  "core/security/src/test/kotlin/dev/antigravity/neuroshield/core/security/domain/CryptoVaultTest.kt": {
+    "mtime": 1796922634.497056,
+    "seen": 1797016263.672585,
+    "ast_hash": "b3f974d67805ea80c78564c4867d2aa7",
+    "semantic_hash": ""
+  },
+  "core/security/src/test/kotlin/dev/antigravity/neuroshield/core/security/domain/SecurityShieldTest.kt": {
+    "mtime": 1796922649.330194,
+    "seen": 1797016263.672585,
+    "ast_hash": "a7502741c2c0bd8eef1592b0d4092b8b",
+    "semantic_hash": ""
+  },
+  "core/security/src/test/kotlin/dev/antigravity/neuroshield/core/security/internal/NativeSecurityBridgeTest.kt": {
+    "mtime": 1796919873.2443206,
+    "seen": 1797016263.672585,
+    "ast_hash": "483adb6f7aa9061c9fd3b988fd0279f3",
+    "semantic_hash": ""
+  },
+  "core/telemetry/build.gradle.kts": {
+    "mtime": 1797014595.473876,
+    "seen": 1797016263.672585,
+    "ast_hash": "60f139714b2830932e7428e7cca4e81b",
+    "semantic_hash": ""
+  },
+  "core/telemetry/src/main/kotlin/dev/antigravity/neuroshield/core/telemetry/domain/ColdStartTracer.kt": {
+    "mtime": 1797014738.2863379,
+    "seen": 1797016263.672585,
+    "ast_hash": "3f3367b5c9241a48dabbfc7bae38af13",
+    "semantic_hash": ""
+  },
+  "core/telemetry/src/main/kotlin/dev/antigravity/neuroshield/core/telemetry/domain/TelemetryModels.kt": {
+    "mtime": 1797015286.347566,
+    "seen": 1797016263.672585,
+    "ast_hash": "2621cefcb0fc0716be430a7e2c7b2dd5",
+    "semantic_hash": ""
+  },
+  "core/telemetry/src/main/kotlin/dev/antigravity/neuroshield/core/telemetry/domain/TelemetryWatchdog.kt": {
+    "mtime": 1797014447.0144994,
+    "seen": 1797016263.672585,
+    "ast_hash": "10891536ca1043b98d547e09986fafee",
+    "semantic_hash": ""
+  },
+  "core/telemetry/src/main/kotlin/dev/antigravity/neuroshield/core/telemetry/internal/TelemetryWatchdogImpl.kt": {
+    "mtime": 1797014889.3856907,
+    "seen": 1797016263.672585,
+    "ast_hash": "1f91a1fd43e237e09297f706c83955b3",
+    "semantic_hash": ""
+  },
+  "core/telemetry/src/test/kotlin/dev/antigravity/neuroshield/core/telemetry/TelemetryWatchdogUnitTest.kt": {
+    "mtime": 1797015055.6915073,
+    "seen": 1797016263.672585,
+    "ast_hash": "5fcf0d588c205c16fd62a367d5c72156",
+    "semantic_hash": ""
+  },
+  "gradlew": {
+    "mtime": 1796487718.2088401,
+    "seen": 1797016263.672585,
+    "ast_hash": "7f1cd7eb3f75a1dc85cd37753972a6e2",
+    "semantic_hash": ""
+  },
+  "settings.gradle.kts": {
+    "mtime": 1796575229.7415917,
+    "seen": 1797016263.672585,
+    "ast_hash": "3c5ed1bdefbf6deaae2c4ca8c386f7d8",
+    "semantic_hash": ""
+  },
+  ".agents/rules/ui-ux-strategy.md": {
+    "mtime": 1796915860.3676126,
+    "seen": 1797016263.672585,
+    "ast_hash": "2d4be1de9e68e304ad58b85d4fa7a105",
+    "semantic_hash": ""
+  },
+  "AGENTS.md": {
+    "mtime": 1796924201.6846213,
+    "seen": 1797016263.672585,
+    "ast_hash": "993427538b643b47f1872324469cd709",
+    "semantic_hash": ""
+  },
+  "BRD.md": {
+    "mtime": 1796575229.739627,
+    "seen": 1797016263.672585,
+    "ast_hash": "7774729013de17b351db98803cfb58fa",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1796575229.740592,
+    "seen": 1797016263.672585,
+    "ast_hash": "bfc88902da09c9cc5080e56f24914a83",
+    "semantic_hash": ""
+  },
+  "SDD.md": {
+    "mtime": 1797013669.8683333,
+    "seen": 1797016263.672585,
+    "ast_hash": "7d992e9708f361a44c5b2a235f432209",
+    "semantic_hash": ""
+  },
+  "core/ai/src/main/cpp/CMakeLists.txt": {
+    "mtime": 1797013133.7739563,
+    "seen": 1797016263.672585,
+    "ast_hash": "922e1f8fc5ad6b232aaa97e01b0ce472",
+    "semantic_hash": ""
+  },
+  "core/security/src/main/cpp/CMakeLists.txt": {
+    "mtime": 1796922292.2037919,
+    "seen": 1797016263.672585,
+    "ast_hash": "4505a7d4c83e9c172e3a7665570b1acb",
+    "semantic_hash": ""
+  }
+}
