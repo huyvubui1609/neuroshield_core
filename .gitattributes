@@ -1,0 +1,10 @@
+# GitHub Linguist Overrides
+# Exclude Graphify tool outputs, visual graphs, and cache from repository language stats
+graphify-out/** linguist-generated=true
+graphify-out/** linguist-detectable=false
+graphify-out/** linguist-vendored=true
+*.html linguist-detectable=false
+*.html linguist-generated=true
+
+# Mark documentation files
+*.md linguist-documentation=true
