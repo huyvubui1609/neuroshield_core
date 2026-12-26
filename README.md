@@ -20,19 +20,19 @@
 
 ---
 
-## 1. Executive Overview & Problem Statement
+## 1. Overview
 
-Modern financial and enterprise mobile applications demand continuous on-device intelligence and banking-grade security guarantees without degrading UI fluidity. Historically, mobile software engineering has struggled with three fundamental friction points:
+Modern mobile applications need on-device AI, hardware-backed security, and runtime telemetry without degrading UI responsiveness. The project addresses three common problems:
 
 1. **Hardware Fragmentation & Inefficient Edge Runtimes:** Coordinating heterogeneous mobile silicon (NPU vs. GPU vs. CPU) often relies on bloated, vendor-locked libraries that introduce intermediate memory copies, excessive garbage collection pressure, and rapid thermal throttling.
 2. **Fragile Client-Side Security:** Conventional anti-tamper libraries rely primarily on Java-level checks (such as `File.exists()` or basic package inspection), which are trivially bypassed by dynamic hooking frameworks (Frida, Xposed, Magisk) hooking the Android Runtime (ART).
 3. **Telemetry Profiling Overhead:** Standard performance monitoring SDKs introduce heavy reflection, UI-thread lock contention, and unbounded memory allocations, ironically introducing the exact frame drops and UI jank they attempt to observe.
 
-**NeuroShield Core** (`NEUROSHIELD-CORE-V1`) addresses these challenges directly. It provides a modular, zero-transitive-dependency native infrastructure SDK (`libneuroshield.aar`) and an interactive industrial Benchmark Studio (`:app`), unifying low-level C++20 systems programming with modern Kotlin multi-module architecture.
+**NeuroShield Core** (`NEUROSHIELD-CORE-V1`) provides a modular native SDK (`libneuroshield.aar`) and an interactive Benchmark Studio (`:app`). It combines C++20 native code with a Kotlin multi-module architecture.
 
 ---
 
-## 2. Architectural Pillars & Low-Level Mechanics
+## 2. Design and Implementation
 
 ```
                  Camera / Sensor Stream (YUV_420_888)
@@ -54,26 +54,26 @@ Modern financial and enterprise mobile applications demand continuous on-device 
                    explicit_bzero (Zeroization)
 ```
 
-### ⚡ Pillar 1: Zero-Copy Memory & Heterogeneous Silicon Dynamic Routing (`:core:ai`)
+### Pillar 1: Direct Memory and Hardware Routing (`:core:ai`)
 - **Direct Memory Mapping:** Frame buffers bypass JVM-heap byte copying entirely. Android Camera frames map directly to native memory using `GetDirectBufferAddress` over 64-byte SIMD-aligned `DirectByteBuffer` primitives.
 - **Dynamic Silicon Orchestration:** Hardware routing dynamically prioritizes silicon accelerators based on runtime availability:
   - **`NPU_NNAPI`**: Low-latency, power-efficient inference execution via Android LiteRT / NNAPI C API.
   - **`GPU_VULKAN`**: High-throughput parallel vision processing via Vulkan compute shaders.
   - **`CPU_NEON`**: Deterministic fallback path powered by ARM Cortex NEON SIMD intrinsics and XNNPACK.
-- **Failover SLA:** If NPU driver initialization fails or encounters a context crash, the engine transitions down to `GPU_VULKAN` or `CPU_NEON` within $\le 50\text{ms}$ without dropping a frame or crashing the host process.
+- **Failover:** If NPU initialization fails or encounters a context crash, the engine is designed to route work to `GPU_VULKAN` or `CPU_NEON` within $\le 50\text{ms}$.
 
-### 🛡️ Pillar 2: Hardware Root of Trust & Kernel POSIX Anti-Tamper (`:core:security`)
-- **Kernel-Level Memory Map Inspection:** Rather than relying on vulnerable Java APIs, the security engine executes raw POSIX system calls (`openat`, `read`, `close`) from C++20 to inspect `/proc/self/maps` and `/proc/self/status` using stack-allocated buffers. This bypasses ART runtime hooks and detects Frida dynamic instrumentation, injected `.so` libraries, and ptrace debugger attachment.
-- **Hardware-Backed Keymaster Vault:** Master cryptographic keys are generated and isolated inside the Android Hardware Security Module (**StrongBox Keymaster**, EAL5+ certified Secure Element) with automated, graceful fallback to standard **TEE** on devices lacking StrongBox. Software fallback cryptography in user RAM is prohibited.
+### Pillar 2: Hardware Security and POSIX Inspection (`:core:security`)
+- **Memory Map Inspection:** The security engine executes POSIX system calls (`openat`, `read`, `close`) from C++20 to inspect `/proc/self/maps` and `/proc/self/status` using stack-allocated buffers. It checks for Frida dynamic instrumentation, injected `.so` libraries, and ptrace debugger attachment.
+- **Hardware-Backed Key Vault:** When available, cryptographic keys are generated in Android **StrongBox Keymaster**. Devices without StrongBox fall back to the **TEE**.
 - **Memory Hygiene:** Sensitive cryptographic buffers and biometric authentication intermediate payloads are scrubbed from memory immediately post-use via `explicit_bzero` to prevent heap dump exploitation.
 
-### ⏱️ Pillar 3: Zero-Overhead Sub-16ms Runtime Telemetry (`:core:telemetry`)
+### Pillar 3: Runtime Telemetry (`:core:telemetry`)
 - **VSYNC Janky Frame Watchdog:** Operates through `AndroidX JankStats` and `Window.OnFrameMetricsAvailableListener`, measuring per-frame duration against dynamic 60Hz/90Hz/120Hz display refresh budgets.
-- **Deterministic Thread Isolation:** Telemetry data aggregation and heap allocation tracking run on an isolated background `HandlerThread`, imposing $< 0.2\text{ms}$ execution overhead and zero UI-thread lock contention.
+- **Thread Isolation:** Telemetry aggregation and heap allocation tracking run on a background `HandlerThread` to keep this work off the UI thread.
 
 ---
 
-## 3. System Architecture & Module Boundaries
+## 3. System Architecture
 
 The repository strictly adheres to **Google Modern Android Architecture** and **Unidirectional Data Flow (UDF)**. Submodules maintain strict isolation: core modules (`:core:ai`, `:core:security`, `:core:telemetry`) share contracts strictly through `:core:common` and never depend on each other.
 
@@ -146,20 +146,20 @@ flowchart TB
 
 ---
 
-## 4. Engineering Constraints & Performance SLAs
+## 4. Engineering Constraints
 
-| Constraint / Metric | Production SLA Target | Architectural Implementation |
+| Constraint / Metric | Target | Implementation |
 | :--- | :--- | :--- |
-| **SDK Binary Footprint** | $\le 1.8\text{ MB}$ (Uncompressed AAR) | `-O3`, `-flto`, `-fvisibility=hidden`, `-fno-exceptions`, `-fno-rtti`, zero fat third-party dependencies |
-| **Hot-Path Allocations** | $0\text{ bytes}$ per frame | `DirectByteBuffer` memory reuse, stack-allocated POSIX buffers, Kotlin Value Classes |
-| **Accelerator Failover** | $\le 50\text{ ms}$ | Dynamic driver probing with automatic cascade (`NPU` $\rightarrow$ `Vulkan` $\rightarrow$ `NEON`) |
-| **Telemetry CPU Budget** | $< 0.5\%$ Total CPU | Dedicated background `HandlerThread`, zero Java reflection, asynchronous non-blocking dispatch |
-| **Kernel Anti-Tamper Latency**| $\le 3\text{ ms}$ per scan | Low-level C++20 direct descriptor reads on `/proc/self/maps` |
-| **Test Suite Coverage** | $100\%$ Pass Rate | Unit tests covering all error hierarchies, result monads, fallback transitions, and cipher derivation |
+| **SDK Binary Footprint** | Target: $\le 1.8\text{ MB}$ uncompressed AAR | `-O3`, `-flto`, `-fvisibility=hidden`, `-fno-exceptions`, `-fno-rtti`, no third-party dependencies |
+| **Hot-Path Allocations** | Target: $0\text{ bytes}$ per frame | `DirectByteBuffer` memory reuse, stack-allocated POSIX buffers, Kotlin value classes |
+| **Accelerator Failover** | Target: $\le 50\text{ ms}$ | Dynamic driver probing with automatic cascade (`NPU` $\rightarrow$ `Vulkan` $\rightarrow$ `NEON`) |
+| **Telemetry CPU Budget** | Target: low CPU use | Dedicated background `HandlerThread`, no Java reflection, asynchronous dispatch |
+| **Anti-Tamper Scan Latency** | Target: $\le 3\text{ ms}$ per scan | C++20 direct descriptor reads on `/proc/self/maps` |
+| **Test Suite** | Unit tests cover the implemented behavior | Tests cover error hierarchies, result types, fallback transitions, and cipher derivation |
 
 ---
 
-## 5. Technology Stack & Hardening Profile
+## 5. Technology Stack
 
 - **Languages:** Kotlin `2.0.21` (K2 Compiler, Coroutines `1.9.0`), Modern C++20 (LLVM Clang 17+, Android NDK r26+).
 - **Toolchain & Build:** Android Gradle Plugin `8.7.2`, Gradle `8.7+`, CMake `3.22.1+`, locked Gradle Version Catalog (`libs.versions.toml`).
@@ -178,7 +178,7 @@ flowchart TB
 ### Repository Structure
 ```
 neuroshield_core/
-├── app/                                       # Benchmark Studio & Interactive HUD (:app)
+├── app/                                       # Benchmark Studio and telemetry UI (:app)
 │   └── src/main/kotlin/dev/antigravity/...    # Dashboard, Telemetry HUD, Adaptive Icons
 ├── core/
 │   ├── common/                                # Zero-dependency contracts & dispatchers
@@ -236,7 +236,7 @@ aiEngine.initialize(
     )
 )
 
-// 4. Attach Zero-Overhead Telemetry Watchdog
+// 4. Attach Telemetry Watchdog
 val telemetry = TelemetryWatchdog.Factory.create(context, dispatchers)
 telemetry.attach(activity) { jankReport ->
     if (jankReport.isJank) {
