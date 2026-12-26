@@ -8,8 +8,8 @@
 ### Document Control & Metadata
 - **Project Identifier:** `NEUROSHIELD-CORE-V1`
 - **Document Version:** 1.0.0
-- **Classification:** Public Open-Source Architectural Blueprint & System Specification
-- **Target Audience:** Open-Source Community, Mobile Platform Engineers, Systems Researchers, FinTech Security Practitioners, Edge AI Developers
+- **Classification:** Public Source-Available Architectural Blueprint & System Specification
+- **Target Audience:** Mobile Platform Engineers, Systems Researchers, FinTech Security Practitioners, Edge AI Developers
 - **Scope:** Native Android Engine (`libneuroshield.aar`), Hardware Abstraction Layer (HAL), Multi-Accelerator Benchmark Harness, System Telemetry Engine
 
 ---
@@ -24,7 +24,7 @@ Modern mobile applications increasingly demand real-time artificial intelligence
 3. **Telemetry Overhead & Profiling Bloat:** Traditional monitoring libraries introduce heavy reflection, high memory allocation footprints, and lock contention on the Android UI Thread, inadvertently creating the very frame jank they seek to monitor.
 
 ### 1.2 The NeuroShield Vision
-**NeuroShield Core** is an open-source, zero-dependency Native Mobile Infrastructure SDK and Interactive Benchmark Playground. It provides:
+**NeuroShield Core** is a source-available, zero-dependency Native Mobile Infrastructure SDK and Interactive Benchmark Playground. It provides:
 - A standardized, high-throughput pipeline for on-device machine learning inference supporting dynamic hardware accelerator switching.
 - A hardened, kernel-aware mobile anti-tamper security engine backed by the Android Hardware Security Module (StrongBox / TEE).
 - A non-intrusive runtime telemetry watchdog tracking sub-16ms frame drops, memory allocation velocity, and cold-start latency with minimal CPU overhead.
@@ -75,7 +75,7 @@ flowchart TD
 
 ## 2. Target Beneficiaries & Value Proposition
 
-- **For Open-Source Developers & Students:** A zero-cost, transparent laboratory to understand low-level mobile internals, C++/NDK JNI bridges, neural network accelerator dispatching, and hardware-level cryptography without relying on closed-source cloud services.
+- **For Developers & Students:** A zero-cost, transparent laboratory to understand low-level mobile internals, C++/NDK JNI bridges, neural network accelerator dispatching, and hardware-level cryptography without relying on closed-source cloud services.
 - **For Edge AI Researchers:** An empirical benchmarking harness to measure inference throughput (FPS), P95/P99 latency (ms), thermal throttling curves, and battery draw across heterogeneous mobile hardware.
 - **For Enterprise Platform Teams:** A clean, modular, battle-tested architectural reference for building enterprise-grade SDKs with strict binary size constraints, zero third-party transitive dependencies, and deterministic lifecycle control.
 
@@ -200,7 +200,7 @@ sequenceDiagram
 - **Milestone 4 (Sprint 4 - Verification & Documentation):**
   - Unit and integration tests (100% test coverage for security and tensor conversion).
   - Automated CI workflow on GitHub Actions (detekt, ktlint, Android Lint, unit tests).
-  - Comprehensive open-source documentation and developer integration guide.
+  - Comprehensive documentation and developer integration guide.
 
 ---
 

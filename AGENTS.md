@@ -7,7 +7,7 @@
 
 ## 1. Project Vision & Core Commandments
 
-**NeuroShield Core** (`NEUROSHIELD-CORE-V1`) is an open-source, zero-dependency Native Mobile Infrastructure SDK (`libneuroshield.aar`) and interactive Benchmark Studio application (`:app`). It unifies **Edge AI Inference**, **Hardened Financial-Grade Mobile Security**, and **Zero-Overhead Runtime Telemetry**.
+**NeuroShield Core** (`NEUROSHIELD-CORE-V1`) is a source-available, zero-dependency Native Mobile Infrastructure SDK (`libneuroshield.aar`) and interactive Benchmark Studio application (`:app`). It unifies **Edge AI Inference**, **Mobile Security**, and **Runtime Telemetry**.
 
 ### ⚠️ Strict Architectural Commandments:
 

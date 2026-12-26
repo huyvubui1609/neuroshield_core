@@ -5,10 +5,11 @@
 <h1 align="center">NeuroShield Core</h1>
 
 <p align="center">
-  <strong>Production-Grade Native Android Infrastructure SDK for Heterogeneous Edge AI Inference, Hardware-Rooted Security, and Zero-Overhead Runtime Telemetry.</strong>
+  <strong>Native Android SDK for on-device AI inference, hardware-backed security, and runtime telemetry.</strong>
 </p>
 
 <p align="center">
+  <a href="https://github.com/huyvubui1609/neuroshield_core/actions/workflows/ci.yml"><img src="https://github.com/huyvubui1609/neuroshield_core/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://android.com"><img src="https://img.shields.io/badge/Platform-Android%20API%2026%2B-brightgreen.svg?style=flat-square" alt="Android API" /></a>
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.0.21%20(K2)-7F52FF.svg?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" /></a>
   <a href="https://developer.android.com/ndk"><img src="https://img.shields.io/badge/Native-C%2B%2B20%20%7C%20NDK%20r26%2B-00599C.svg?style=flat-square&logo=cplusplus&logoColor=white" alt="NDK" /></a>
