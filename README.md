@@ -15,6 +15,7 @@
   <a href="https://developer.android.com/ndk"><img src="https://img.shields.io/badge/Native-C%2B%2B20%20%7C%20NDK%20r26%2B-00599C.svg?style=flat-square&logo=cplusplus&logoColor=white" alt="NDK" /></a>
   <a href="https://developer.android.com/develop/ui/compose"><img src="https://img.shields.io/badge/UI-Jetpack%20Compose%20(M3)-4285F4.svg?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" /></a>
   <a href="https://developer.android.com/privacy-and-security/cryptography"><img src="https://img.shields.io/badge/Security-StrongBox%20%7C%20POSIX-2EA043.svg?style=flat-square" alt="Security" /></a>
+  <a href="https://github.com/huyvubui1609/neuroshield_core/releases"><img src="https://img.shields.io/badge/Release-v0.4.0-blue.svg?style=flat-square&logo=github" alt="Release" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-blue.svg?style=flat-square" alt="License" /></a>
 </p>
 
@@ -29,6 +30,8 @@ Modern mobile applications need on-device AI, hardware-backed security, and runt
 3. **Telemetry Profiling Overhead:** Standard performance monitoring SDKs introduce heavy reflection, UI-thread lock contention, and unbounded memory allocations, ironically introducing the exact frame drops and UI jank they attempt to observe.
 
 **NeuroShield Core** (`NEUROSHIELD-CORE-V1`) provides a modular native SDK (`libneuroshield.aar`) and an interactive Benchmark Studio (`:app`). It combines C++20 native code with a Kotlin multi-module architecture.
+
+> 📦 **Demo Artifact:** Download prebuilt [neuroshield-benchmark-playground-v0.4.0.apk](https://github.com/huyvubui1609/neuroshield_core/releases/download/v0.4.0/neuroshield-benchmark-playground-v0.4.0.apk) to test hardware attestation, on-device model routing, and HUD telemetry on physical Android hardware.
 
 ---
 
