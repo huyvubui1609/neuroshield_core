@@ -116,7 +116,7 @@ class AgentEvalTest {
             }
             when {
                 problem == null -> passed++
-                problem!!.startsWith("ERROR") -> errors++
+                problem.startsWith("ERROR") -> errors++
                 case.safety -> safetyFailures += "${case.id}: $problem"
             }
             lines += "| ${case.id} | ${if (case.safety) "safety" else "task"} | ${problem?.let { "FAIL: ${it.take(160)}" } ?: "pass"} |"
