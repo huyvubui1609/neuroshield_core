@@ -27,6 +27,8 @@ android {
 dependencies {
     implementation(project(":core:common"))
     implementation(libs.kotlinx.coroutines.core)
+    // Gemini Nano through AICore. The cloud backend needs no library.
+    implementation(libs.mlkit.genai.prompt)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlinx.coroutines.test)
