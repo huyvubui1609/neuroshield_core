@@ -1,17 +1,13 @@
 package dev.antigravity.neuroshield.core.ai.internal
 
-import java.nio.Buffer
+import java.nio.ByteBuffer
 
-/**
- * JNI Bridge to libneuroshield_ai.so native C++20 routines.
- */
+/** JNI bridge to libneuroshield_ai.so. */
 internal object NativeAiBridge {
     const val AI_SUCCESS: Int = 0
     const val AI_ERR_NULL_BUFFER: Int = -1
     const val AI_ERR_INVALID_CAPACITY: Int = -2
-    const val AI_ERR_ACCELERATOR_INIT_FAILED: Int = -3
-    const val AI_ERR_EXECUTION_FAILURE: Int = -4
-    const val AI_ERR_MODEL_NOT_READY: Int = -5
+    const val AI_ERR_INVALID_ARGUMENT: Int = -3
 
     val isLoaded: Boolean = try {
         System.loadLibrary("neuroshield_ai")
@@ -20,22 +16,17 @@ internal object NativeAiBridge {
         false
     }
 
-    external fun nativeInit(acceleratorId: Int, numThreads: Int, enableFp16: Boolean): Int
-
-    external fun nativeExecuteLiveness(
-        directBuffer: Buffer,
+    /** [plane1] and [plane2] are the U and V planes, or both null for an RGBA frame. */
+    external fun nativePreprocess(
+        plane0: ByteBuffer,
+        plane1: ByteBuffer?,
+        plane2: ByteBuffer?,
         width: Int,
         height: Int,
-        pixelFormat: Int,
-        outScoresAndBbox: FloatArray
+        rowStride: Int,
+        chromaRowStride: Int,
+        chromaPixelStride: Int,
+        rotationDegrees: Int,
+        dstTensor: ByteBuffer
     ): Int
-
-    external fun nativeExecuteDocBoundary(
-        directBuffer: Buffer,
-        width: Int,
-        height: Int,
-        outCorners: FloatArray
-    ): Int
-
-    external fun nativeRelease(): Int
 }

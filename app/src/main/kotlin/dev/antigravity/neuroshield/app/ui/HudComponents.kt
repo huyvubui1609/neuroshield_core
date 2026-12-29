@@ -56,10 +56,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.antigravity.neuroshield.app.camera.Camera2PreviewManager
-import java.nio.ByteBuffer
-import dev.antigravity.neuroshield.core.ai.domain.AcceleratorType
 import dev.antigravity.neuroshield.core.ai.domain.BoundingBox
-import dev.antigravity.neuroshield.core.ai.domain.Point2D
+import dev.antigravity.neuroshield.core.ai.domain.Frame
+import dev.antigravity.neuroshield.core.common.domain.Accelerator
 import dev.antigravity.neuroshield.core.security.domain.TamperStatus
 import dev.antigravity.neuroshield.core.telemetry.domain.AllocationMetrics
 import java.util.Locale
@@ -210,7 +209,7 @@ fun StrongBoxFallbackBanner(
 }
 
 /**
- * Zero-recomposition Camera Viewport with native canvas overlays for face and document detection.
+ * Camera viewport with a Canvas overlay for the detected face.
  */
 @Composable
 fun CameraViewportSurface(
@@ -218,12 +217,11 @@ fun CameraViewportSurface(
     onRequestPermission: () -> Unit,
     isFrontCamera: Boolean,
     onToggleCameraFacing: () -> Unit,
-    onFrameAvailable: (ByteBuffer, Int, Int, Boolean, BoundingBox?) -> Unit,
+    onFrameAvailable: (Frame, Boolean) -> Unit,
     currentFps: Float,
     frameDurationMs: Float,
-    activeAccelerator: AcceleratorType,
+    activeAccelerator: Accelerator?,
     faceBounds: BoundingBox?,
-    documentCorners: List<Point2D>,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -250,7 +248,7 @@ fun CameraViewportSurface(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Required for zero-copy DirectByteBuffer AI vision inference.",
+                    text = "Required to run face detection on live frames.",
                     color = TextMuted,
                     fontSize = 11.sp
                 )
@@ -272,9 +270,7 @@ fun CameraViewportSurface(
         } else {
             val context = LocalContext.current
             val cameraManager = remember {
-                Camera2PreviewManager(context) { buffer, width, height, isFront, hwFace ->
-                    onFrameAvailable(buffer, width, height, isFront, hwFace)
-                }
+                Camera2PreviewManager(context, onFrameAvailable)
             }
 
             DisposableEffect(Unit) {
@@ -368,25 +364,6 @@ fun CameraViewportSurface(
                     }
                 }
 
-                // Document Boundary Polygon
-                if (documentCorners.size >= 4) {
-                    val mappedCorners = documentCorners.map { mapToCanvas(it.x, it.y) }
-                    for (i in mappedCorners.indices) {
-                        val p1 = mappedCorners[i]
-                        val p2 = mappedCorners[(i + 1) % mappedCorners.size]
-                        drawLine(
-                            color = StatusClean,
-                            start = p1,
-                            end = p2,
-                            strokeWidth = 2.dp.toPx()
-                        )
-                        drawCircle(
-                            color = StatusClean,
-                            radius = 4.dp.toPx(),
-                            center = p1
-                        )
-                    }
-                }
             }
 
             // HUD Top Telemetry & Controls Row
@@ -439,8 +416,7 @@ fun CameraViewportSurface(
                             BorderStroke(
                                 1.dp,
                                 when (activeAccelerator) {
-                                    AcceleratorType.NPU_NNAPI -> AccentNpu
-                                    AcceleratorType.GPU_VULKAN -> AccentGpu
+                                    Accelerator.GPU -> AccentGpu
                                     else -> AccentCpu
                                 }
                             )
@@ -448,12 +424,8 @@ fun CameraViewportSurface(
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = activeAccelerator.name,
-                        color = when (activeAccelerator) {
-                            AcceleratorType.NPU_NNAPI -> AccentNpu
-                            AcceleratorType.GPU_VULKAN -> AccentGpu
-                            else -> AccentCpu
-                        },
+                        text = activeAccelerator?.name ?: "LOADING",
+                        color = if (activeAccelerator == Accelerator.GPU) AccentGpu else AccentCpu,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
@@ -461,8 +433,8 @@ fun CameraViewportSurface(
                 }
             }
 
-            // Pinned AI Vision tracking status (Bottom-Center)
-            val isTargetLocked = (faceBounds != null || documentCorners.isNotEmpty())
+            // Pinned detection status (Bottom-Center)
+            val isTargetLocked = faceBounds != null
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -472,7 +444,7 @@ fun CameraViewportSurface(
                     .padding(horizontal = 8.dp, vertical = 2.dp)
             ) {
                 Text(
-                    text = if (isTargetLocked) "● LOCAL AI VISION: TARGET LOCKED" else "○ LOCAL AI VISION: SEARCHING...",
+                    text = if (isTargetLocked) "FACE DETECTED" else "NO FACE",
                     color = if (isTargetLocked) StatusClean else TextSecondary,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 10.sp,
@@ -484,12 +456,12 @@ fun CameraViewportSurface(
 }
 
 /**
- * Silicon Accelerator Hardware Selector Row.
+ * Selects the accelerator the model is loaded on.
  */
 @Composable
 fun SiliconSelectorRow(
-    selectedAccelerator: AcceleratorType,
-    onSelectAccelerator: (AcceleratorType) -> Unit,
+    selectedAccelerator: Accelerator,
+    onSelectAccelerator: (Accelerator) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -497,16 +469,11 @@ fun SiliconSelectorRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         listOf(
-            AcceleratorType.NPU_NNAPI to "NPU (NNAPI)",
-            AcceleratorType.GPU_VULKAN to "GPU (Vulkan)",
-            AcceleratorType.CPU_NEON to "CPU (NEON)"
+            Accelerator.CPU to "CPU (XNNPACK)",
+            Accelerator.GPU to "GPU (OpenCL)"
         ).forEach { (type, label) ->
             val isSelected = selectedAccelerator == type
-            val accentColor = when (type) {
-                AcceleratorType.NPU_NNAPI -> AccentNpu
-                AcceleratorType.GPU_VULKAN -> AccentGpu
-                else -> AccentCpu
-            }
+            val accentColor = if (type == Accelerator.GPU) AccentGpu else AccentCpu
 
             Box(
                 modifier = Modifier
@@ -633,7 +600,6 @@ private fun MetricCell(
 fun HudActionBar(
     isBenchmarking: Boolean,
     onRunBenchmark: () -> Unit,
-    onTestLocalAi: () -> Unit,
     onExportReport: () -> Unit,
     onAuditSecurity: () -> Unit,
     modifier: Modifier = Modifier
@@ -670,31 +636,13 @@ fun HudActionBar(
                 )
             } else {
                 Text(
-                    text = "RUN SILICON BENCHMARK (100 ITERATIONS)",
+                    text = "RUN BENCHMARK (100 ITERATIONS)",
                     color = BackgroundCarbon,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace
                 )
             }
-        }
-
-        // Live Local AI Vision Testing Button
-        Button(
-            onClick = onTestLocalAi,
-            colors = ButtonDefaults.buttonColors(containerColor = AccentGpu),
-            shape = RoundedCornerShape(2.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 48.dp)
-        ) {
-            Text(
-                text = "⚡ TEST LOCAL AI INFERENCE (FACE & DOC)",
-                color = BackgroundCarbon,
-                fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
-                fontFamily = FontFamily.Monospace
-            )
         }
 
         Row(

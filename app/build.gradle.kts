@@ -51,6 +51,7 @@ android {
 dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:ai"))
+    implementation(project(":core:ai-litert"))
     implementation(project(":core:security"))
     implementation(project(":core:telemetry"))
 
@@ -66,4 +67,7 @@ dependencies {
 
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlinx.coroutines.test)
+
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }

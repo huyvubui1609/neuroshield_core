@@ -4,18 +4,12 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.ImageFormat
 import android.graphics.Matrix
-import android.graphics.Rect
-import android.graphics.RectF
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
-import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
-import android.hardware.camera2.CaptureResult
-import android.hardware.camera2.TotalCaptureResult
-import android.hardware.camera2.params.Face
 import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
@@ -25,20 +19,18 @@ import android.util.Log
 import android.util.Size
 import android.view.Surface
 import android.view.TextureView
-import dev.antigravity.neuroshield.core.ai.domain.BoundingBox
+import dev.antigravity.neuroshield.core.ai.domain.Frame
 import java.lang.ref.WeakReference
-import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * High-performance, zero-dependency Camera2 Manager.
- * Streams physical camera feed to TextureView preview with HD 720p/1080p resolution and center-crop
- * aspect ratio preservation, extracting YUV_420_888 DirectByteBuffer frames via ImageReader for
- * on-device AI inference without intermediate Bitmap allocation.
+ * Camera2 preview on a TextureView plus a YUV_420_888 ImageReader stream for inference.
+ * [onFrameAvailable] gets a [Frame] over the Image's own plane buffers, so nothing is copied; the
+ * frame is valid only until the callback returns.
  */
 class Camera2PreviewManager(
     private val context: Context,
-    private val onFrameAvailable: (buffer: ByteBuffer, width: Int, height: Int, isFront: Boolean, hardwareFace: BoundingBox?) -> Unit
+    private val onFrameAvailable: (frame: Frame, isFront: Boolean) -> Unit
 ) {
     companion object {
         private const val TAG = "Camera2PreviewManager"
@@ -64,10 +56,9 @@ class Camera2PreviewManager(
     private var previewSize: Size = Size(DEFAULT_PREVIEW_WIDTH, DEFAULT_PREVIEW_HEIGHT)
     private var inferenceSize: Size = Size(DEFAULT_INFERENCE_WIDTH, DEFAULT_INFERENCE_HEIGHT)
 
-    private var activeArraySize: Rect? = null
-    private var faceDetectMode: Int = CameraMetadata.STATISTICS_FACE_DETECT_MODE_OFF
-    @Volatile
-    private var latestHardwareFaceBounds: BoundingBox? = null
+    // shortcut: used as the frame rotation, which is right for a portrait screen only (configureTransform
+    // makes the same assumption); combine with the display rotation when landscape is supported
+    private var sensorOrientation: Int = 0
 
     private val isProcessingFrame = AtomicBoolean(false)
 
@@ -182,16 +173,7 @@ class Camera2PreviewManager(
         try {
             // Select optimal HD resolution from camera capabilities
             val chars = cameraManager.getCameraCharacteristics(cameraId)
-            activeArraySize = chars.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
-            val sensorOrientation = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
-            val lensFacing = chars.get(CameraCharacteristics.LENS_FACING) ?: -1
-            val faceModes = chars.get(CameraCharacteristics.STATISTICS_INFO_AVAILABLE_FACE_DETECT_MODES) ?: intArrayOf()
-            faceDetectMode = when {
-                faceModes.contains(CameraMetadata.STATISTICS_FACE_DETECT_MODE_FULL) -> CameraMetadata.STATISTICS_FACE_DETECT_MODE_FULL
-                faceModes.contains(CameraMetadata.STATISTICS_FACE_DETECT_MODE_SIMPLE) -> CameraMetadata.STATISTICS_FACE_DETECT_MODE_SIMPLE
-                else -> CameraMetadata.STATISTICS_FACE_DETECT_MODE_OFF
-            }
-            Log.i(TAG, "CAMERA $cameraId: facing=$lensFacing (targetFront=$isFrontFacing), orient=$sensorOrientation, activeArray=$activeArraySize, faceModes=${faceModes.joinToString()}, selectedMode=$faceDetectMode")
+            sensorOrientation = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
 
             val map = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
             val previewSizes = map?.getOutputSizes(SurfaceTexture::class.java)
@@ -252,11 +234,18 @@ class Camera2PreviewManager(
                     if (isProcessingFrame.compareAndSet(false, true)) {
                         try {
                             val planes = image.planes
-                            if (planes.isNotEmpty()) {
-                                val yBuffer = planes[0].buffer // DirectByteBuffer
-                                val hwFace = latestHardwareFaceBounds
-                                onFrameAvailable(yBuffer, image.width, image.height, isFrontFacing, hwFace)
-                            }
+                            val frame = Frame.yuv420(
+                                y = planes[0].buffer,
+                                u = planes[1].buffer,
+                                v = planes[2].buffer,
+                                width = image.width,
+                                height = image.height,
+                                yRowStride = planes[0].rowStride,
+                                uvRowStride = planes[1].rowStride,
+                                uvPixelStride = planes[1].pixelStride,
+                                rotationDegrees = sensorOrientation
+                            )
+                            onFrameAvailable(frame, isFrontFacing)
                         } finally {
                             isProcessingFrame.set(false)
                         }
@@ -305,44 +294,7 @@ class Camera2PreviewManager(
                                 CaptureRequest.CONTROL_AF_MODE,
                                 CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
                             )
-                            if (faceDetectMode != CameraMetadata.STATISTICS_FACE_DETECT_MODE_OFF) {
-                                requestBuilder.set(CaptureRequest.STATISTICS_FACE_DETECT_MODE, faceDetectMode)
-                            }
-
-                            val captureCallback = object : CameraCaptureSession.CaptureCallback() {
-                                override fun onCaptureCompleted(
-                                    session: CameraCaptureSession,
-                                    request: CaptureRequest,
-                                    result: TotalCaptureResult
-                                ) {
-                                    val faces: Array<Face>? = result.get(CaptureResult.STATISTICS_FACES)
-                                    val faceDetectResultMode = result.get(CaptureResult.STATISTICS_FACE_DETECT_MODE)
-                                    val face: Face? = faces?.filter { it.score >= 35 }?.maxByOrNull { it.score }
-                                    val array = activeArraySize
-                                    if (face != null && array != null && array.width() > 0 && array.height() > 0) {
-                                        val b = face.bounds
-                                        val minFaceW = array.width() * 0.04f
-                                        val minFaceH = array.height() * 0.04f
-                                        if (b.width() >= minFaceW && b.height() >= minFaceH) {
-                                            val normLeft = ((b.left - array.left).toFloat() / array.width()).coerceIn(0f, 1f)
-                                            val normTop = ((b.top - array.top).toFloat() / array.height()).coerceIn(0f, 1f)
-                                            val normRight = ((b.right - array.left).toFloat() / array.width()).coerceIn(0f, 1f)
-                                            val normBottom = ((b.bottom - array.top).toFloat() / array.height()).coerceIn(0f, 1f)
-                                            latestHardwareFaceBounds = BoundingBox(
-                                                left = normLeft,
-                                                top = normTop,
-                                                right = normRight,
-                                                bottom = normBottom
-                                            )
-                                        } else {
-                                            latestHardwareFaceBounds = null
-                                        }
-                                    } else {
-                                        latestHardwareFaceBounds = null
-                                    }
-                                }
-                            }
-                            session.setRepeatingRequest(requestBuilder.build(), captureCallback, handler)
+                            session.setRepeatingRequest(requestBuilder.build(), null, handler)
                         } catch (e: Exception) {
                             Log.e(TAG, "Failed to set repeating preview request", e)
                         }
@@ -361,7 +313,6 @@ class Camera2PreviewManager(
 
     fun closeCamera() {
         try {
-            latestHardwareFaceBounds = null
             captureSession?.close()
             captureSession = null
             cameraDevice?.close()

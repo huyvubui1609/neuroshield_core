@@ -33,13 +33,3 @@ target_link_options(neuroshield_ai PRIVATE
     -Wl,-z,relro,-z,now
     -flto
 )
-
-find_library(log-lib log)
-find_library(jnigraphics-lib jnigraphics)
-find_library(android-lib android)
-
-target_link_libraries(neuroshield_ai
-    ${log-lib}
-    ${jnigraphics-lib}
-    ${android-lib}
-)

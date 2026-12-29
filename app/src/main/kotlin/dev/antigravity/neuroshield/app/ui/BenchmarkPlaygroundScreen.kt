@@ -77,25 +77,22 @@ fun BenchmarkPlaygroundScreen(
             // Hardware Root-of-Trust Fallback Notification (if not StrongBox)
             StrongBoxFallbackBanner(isStrongBoxBacked = state.isStrongBoxBacked)
 
-            // Real-Time Camera Viewport with zero-recomposition Canvas Reticles
+            // Camera viewport with the face box overlay
             CameraViewportSurface(
                 hasCameraPermission = state.hasCameraPermission,
                 onRequestPermission = onRequestCameraPermission,
                 isFrontCamera = state.isFrontCamera,
                 onToggleCameraFacing = { viewModel.toggleCameraFacing() },
-                onFrameAvailable = { buffer, width, height, isFront, hwFace ->
-                    viewModel.onLiveCameraFrame(buffer, width, height, isFront, hwFace)
-                },
+                onFrameAvailable = viewModel::onLiveCameraFrame,
                 currentFps = state.averageFps,
                 frameDurationMs = state.latestFrameReport?.totalDurationMs ?: 16.6f,
                 activeAccelerator = state.activeAccelerator,
-                faceBounds = state.detectedFaceBounds,
-                documentCorners = state.detectedDocumentCorners
+                faceBounds = state.detectedFaceBounds
             )
 
-            // Silicon Execution Provider Selector
+            // Requested accelerator; the badge on the viewport shows the one that runs
             SiliconSelectorRow(
-                selectedAccelerator = state.activeAccelerator,
+                selectedAccelerator = state.requestedAccelerator,
                 onSelectAccelerator = { viewModel.switchAccelerator(it) }
             )
 
@@ -126,7 +123,7 @@ fun BenchmarkPlaygroundScreen(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = state.statusMessage ?: "Awaiting silicon benchmark trigger...",
+                        text = state.statusMessage ?: "Run the benchmark to measure model latency.",
                         color = TextPrimary,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp,
@@ -140,8 +137,7 @@ fun BenchmarkPlaygroundScreen(
             // Bottom Action Bar (48dp touch targets)
             HudActionBar(
                 isBenchmarking = state.isBenchmarking,
-                onRunBenchmark = { viewModel.runSiliconBenchmark(iterations = 100) },
-                onTestLocalAi = { viewModel.testLiveVisionInference() },
+                onRunBenchmark = { viewModel.runSiliconBenchmark(iterations = 100, context = context.applicationContext) },
                 onExportReport = {
                     val files = viewModel.exportReports(context)
                     if (files != null) {

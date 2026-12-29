@@ -1,8 +1,9 @@
 package dev.antigravity.neuroshield.app.export
 
-import dev.antigravity.neuroshield.core.ai.domain.AcceleratorType
+import dev.antigravity.neuroshield.core.ai.domain.AcceleratorStatus
 import dev.antigravity.neuroshield.core.ai.domain.BenchmarkIteration
 import dev.antigravity.neuroshield.core.ai.domain.BenchmarkSuiteResult
+import dev.antigravity.neuroshield.core.common.domain.Accelerator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -16,12 +17,6 @@ class BenchmarkReportExporterUnitTest {
             deviceModel = "Pixel 8 Pro",
             socHardware = "Tensor G3",
             androidVersion = "Android 14 (API 34)",
-            activeAccelerator = AcceleratorType.NPU_NNAPI,
-            iterationsCount = 3,
-            p50LatencyMs = 8.25f,
-            p95LatencyMs = 12.10f,
-            p99LatencyMs = 14.50f,
-            stdDevMs = 1.20f,
             jankRatePercent = 0.5f,
             averageFps = 59.8f,
             jvmHeapVelocityMbPerSec = 2.1f,
@@ -31,7 +26,9 @@ class BenchmarkReportExporterUnitTest {
         )
 
         val suiteResult = BenchmarkSuiteResult(
-            accelerator = AcceleratorType.NPU_NNAPI,
+            status = AcceleratorStatus(Accelerator.GPU, Accelerator.CPU, initMs = 31.5f, failoverMs = 120.25f),
+            firstRunMs = 9.0f,
+            warmUpCount = 10,
             iterationsCount = 3,
             p50LatencyMs = 8.25f,
             p95LatencyMs = 12.10f,
@@ -46,10 +43,15 @@ class BenchmarkReportExporterUnitTest {
 
         val json = BenchmarkReportExporter.generateJson(summary, suiteResult)
 
-        assertTrue(json.contains("\"schemaVersion\": \"1.0.0\""))
+        assertTrue(json.contains("\"schemaVersion\": \"2.0.0\""))
         assertTrue(json.contains("\"model\": \"Pixel 8 Pro\""))
         assertTrue(json.contains("\"soc\": \"Tensor G3\""))
-        assertTrue(json.contains("\"accelerator\": \"NPU_NNAPI\""))
+        assertTrue(json.contains("\"requestedAccelerator\": \"GPU\""))
+        assertTrue(json.contains("\"accelerator\": \"CPU\""))
+        assertTrue(json.contains("\"initMs\": 31.500"))
+        assertTrue(json.contains("\"failoverMs\": 120.250"))
+        assertTrue(json.contains("\"firstRunMs\": 9.000"))
+        assertTrue(json.contains("\"warmUpRuns\": 10"))
         assertTrue(json.contains("\"strongBoxBacked\": true"))
         assertTrue(json.contains("\"integrityStatus\": \"CLEAN\""))
         assertTrue(json.contains("\"p50LatencyMs\": 8.250"))
@@ -65,12 +67,6 @@ class BenchmarkReportExporterUnitTest {
             deviceModel = "Galaxy S24",
             socHardware = "Snapdragon 8 Gen 3",
             androidVersion = "Android 14 (API 34)",
-            activeAccelerator = AcceleratorType.GPU_VULKAN,
-            iterationsCount = 2,
-            p50LatencyMs = 11.0f,
-            p95LatencyMs = 15.0f,
-            p99LatencyMs = 16.0f,
-            stdDevMs = 0.5f,
             jankRatePercent = 1.0f,
             averageFps = 60.0f,
             jvmHeapVelocityMbPerSec = 1.5f,
@@ -80,7 +76,9 @@ class BenchmarkReportExporterUnitTest {
         )
 
         val suiteResult = BenchmarkSuiteResult(
-            accelerator = AcceleratorType.GPU_VULKAN,
+            status = AcceleratorStatus(Accelerator.GPU, Accelerator.GPU, initMs = 250f, failoverMs = null),
+            firstRunMs = 40f,
+            warmUpCount = 10,
             iterationsCount = 2,
             p50LatencyMs = 11.0f,
             p95LatencyMs = 15.0f,
@@ -96,10 +94,39 @@ class BenchmarkReportExporterUnitTest {
 
         assertTrue(csv.contains("NeuroShield Core Benchmark Report"))
         assertTrue(csv.contains("Device Model,\"Galaxy S24\""))
-        assertTrue(csv.contains("Accelerator,GPU_VULKAN"))
+        assertTrue(csv.contains("Requested Accelerator,GPU\n"))
+        assertTrue(csv.contains("\nAccelerator,GPU\n"))
+        assertTrue(csv.contains("Init (ms),250.000"))
+        assertTrue(csv.contains("Failover (ms),\n"))
         assertTrue(csv.contains("StrongBox HSM,false"))
         assertTrue(csv.contains("Iteration,LatencyMs"))
         assertTrue(csv.contains("1,10.800"))
         assertTrue(csv.contains("2,11.200"))
+    }
+
+    @Test
+    fun `reports without a benchmark omit the performance block and write a null failover as JSON null`() {
+        val summary = BenchmarkSummary(
+            timestamp = 1700000000000L,
+            deviceModel = "Pixel 8 Pro",
+            socHardware = "Tensor G3",
+            androidVersion = "Android 14 (API 34)"
+        )
+
+        assertTrue(!BenchmarkReportExporter.generateJson(summary).contains("siliconPerformance"))
+        assertTrue(!BenchmarkReportExporter.generateCsv(summary).contains("P50 Latency"))
+
+        val noFailover = BenchmarkSuiteResult(
+            status = AcceleratorStatus(Accelerator.CPU, Accelerator.CPU, initMs = 5f, failoverMs = null),
+            firstRunMs = 3f,
+            warmUpCount = 10,
+            iterationsCount = 1,
+            p50LatencyMs = 2f,
+            p95LatencyMs = 2f,
+            p99LatencyMs = 2f,
+            stdDevMs = 0f,
+            iterations = listOf(BenchmarkIteration(1, 2f))
+        )
+        assertTrue(BenchmarkReportExporter.generateJson(summary, noFailover).contains("\"failoverMs\": null"))
     }
 }

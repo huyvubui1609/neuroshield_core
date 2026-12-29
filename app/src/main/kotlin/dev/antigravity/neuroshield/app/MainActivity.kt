@@ -15,6 +15,7 @@ import dev.antigravity.neuroshield.app.theme.NeuroShieldTheme
 import dev.antigravity.neuroshield.app.ui.BenchmarkPlaygroundScreen
 import dev.antigravity.neuroshield.app.viewmodel.BenchmarkPlaygroundViewModel
 import dev.antigravity.neuroshield.core.ai.domain.AiEngine
+import dev.antigravity.neuroshield.core.ai.litert.LiteRtBackend
 import dev.antigravity.neuroshield.core.security.domain.CryptoVault
 import dev.antigravity.neuroshield.core.security.domain.SecurityShield
 import dev.antigravity.neuroshield.core.telemetry.domain.ColdStartTracer
@@ -32,7 +33,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         // Initialize core engines
-        aiEngine = AiEngine.create(this)
+        aiEngine = AiEngine.create(LiteRtBackend.create(this))
         securityShield = SecurityShield.create(this)
         cryptoVault = CryptoVault.create()
         telemetryWatchdog = TelemetryWatchdog.create()

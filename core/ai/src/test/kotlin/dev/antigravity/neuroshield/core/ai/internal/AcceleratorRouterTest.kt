@@ -1,80 +1,61 @@
 package dev.antigravity.neuroshield.core.ai.internal
 
-import dev.antigravity.neuroshield.core.ai.domain.AcceleratorType
-import kotlin.system.measureTimeMillis
+import dev.antigravity.neuroshield.core.common.domain.Accelerator
+import dev.antigravity.neuroshield.core.common.domain.ShieldResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AcceleratorRouterTest {
 
-    @Test
-    fun cpuNeonIsAlwaysAvailableInCapabilities() {
-        val router = AcceleratorRouter(context = null)
-        val available = router.detectCapabilities()
-        assertTrue(available.contains(AcceleratorType.CPU_NEON))
+    /** A clock that advances 7 ms every time a model is opened. */
+    private var now = 0L
+    private fun router(backend: (onOpen: () -> Unit) -> FakeBackend): Pair<FakeBackend, AcceleratorRouter> {
+        val fake = backend { now += 7_000_000 }
+        return fake to AcceleratorRouter(fake) { now }
     }
 
     @Test
-    fun resolveAutoReturnsHighestAvailablePriority() {
-        val router = AcceleratorRouter(context = null)
+    fun requestedAcceleratorIsUsedWhenItLoads() {
+        val (backend, router) = router { FakeBackend(onOpen = it) }
 
-        // Case 1: All available -> NPU_NNAPI primary
-        val allAvailable = setOf(AcceleratorType.CPU_NEON, AcceleratorType.GPU_VULKAN, AcceleratorType.NPU_NNAPI)
-        assertEquals(AcceleratorType.NPU_NNAPI, router.resolveAccelerator(AcceleratorType.AUTO, allAvailable))
+        val route = (router.open(Accelerator.GPU) as ShieldResult.Success).data
 
-        // Case 2: GPU and CPU available -> GPU_VULKAN
-        val gpuAndCpu = setOf(AcceleratorType.CPU_NEON, AcceleratorType.GPU_VULKAN)
-        assertEquals(AcceleratorType.GPU_VULKAN, router.resolveAccelerator(AcceleratorType.AUTO, gpuAndCpu))
-
-        // Case 3: Only CPU available -> CPU_NEON baseline
-        val onlyCpu = setOf(AcceleratorType.CPU_NEON)
-        assertEquals(AcceleratorType.CPU_NEON, router.resolveAccelerator(AcceleratorType.AUTO, onlyCpu))
+        assertEquals(Accelerator.GPU, route.session.accelerator)
+        assertEquals(Accelerator.GPU, route.status.requested)
+        assertEquals(Accelerator.GPU, route.status.active)
+        assertEquals(7f, route.status.initMs)
+        assertNull(route.status.failoverMs)
+        assertEquals(listOf(Accelerator.GPU), backend.opened)
     }
 
     @Test
-    fun resolveExplicitAcceleratorFallsBackWhenUnsupported() {
-        val router = AcceleratorRouter(context = null)
-        val onlyCpu = setOf(AcceleratorType.CPU_NEON)
+    fun cpuTakesOverAndTheFailoverTimeCoversBothAttempts() {
+        val (backend, router) = router { FakeBackend(unavailable = setOf(Accelerator.GPU), onOpen = it) }
 
-        // Requesting NPU when only CPU is available falls back safely
-        val resolvedNpu = router.resolveAccelerator(AcceleratorType.NPU_NNAPI, onlyCpu)
-        assertEquals(AcceleratorType.CPU_NEON, resolvedNpu)
+        val route = (router.open(Accelerator.GPU) as ShieldResult.Success).data
 
-        // Requesting GPU when only CPU is available falls back safely
-        val resolvedGpu = router.resolveAccelerator(AcceleratorType.GPU_VULKAN, onlyCpu)
-        assertEquals(AcceleratorType.CPU_NEON, resolvedGpu)
+        assertEquals(Accelerator.CPU, route.session.accelerator)
+        assertEquals(Accelerator.GPU, route.status.requested)
+        assertEquals(Accelerator.CPU, route.status.active)
+        assertEquals(7f, route.status.initMs)       // the CPU load alone
+        assertEquals(14f, route.status.failoverMs)  // failed GPU attempt + CPU load
+        assertEquals(listOf(Accelerator.GPU, Accelerator.CPU), backend.opened)
     }
 
     @Test
-    fun fallbackSequenceDowngradesDeterministically() {
-        val router = AcceleratorRouter(context = null)
-        val allAvailable = setOf(AcceleratorType.CPU_NEON, AcceleratorType.GPU_VULKAN, AcceleratorType.NPU_NNAPI)
+    fun cpuFailureIsNotRetried() {
+        val (backend, router) = router { FakeBackend(unavailable = setOf(Accelerator.CPU), onOpen = it) }
 
-        // NPU -> GPU
-        val step1 = router.fallbackNext(AcceleratorType.NPU_NNAPI, allAvailable)
-        assertEquals(AcceleratorType.GPU_VULKAN, step1)
-
-        // GPU -> CPU
-        val step2 = router.fallbackNext(AcceleratorType.GPU_VULKAN, allAvailable)
-        assertEquals(AcceleratorType.CPU_NEON, step2)
-
-        // CPU -> CPU (remains deterministic baseline)
-        val step3 = router.fallbackNext(AcceleratorType.CPU_NEON, allAvailable)
-        assertEquals(AcceleratorType.CPU_NEON, step3)
+        assertTrue(router.open(Accelerator.CPU).isFailure())
+        assertEquals(listOf(Accelerator.CPU), backend.opened)
     }
 
     @Test
-    fun fallbackExecutionBudgetIsWellUnder50Milliseconds() {
-        val router = AcceleratorRouter(context = null)
-        val allAvailable = setOf(AcceleratorType.CPU_NEON, AcceleratorType.GPU_VULKAN, AcceleratorType.NPU_NNAPI)
+    fun failureIsReportedWhenNoAcceleratorLoads() {
+        val (_, router) = router { FakeBackend(unavailable = setOf(Accelerator.GPU, Accelerator.CPU), onOpen = it) }
 
-        val elapsed = measureTimeMillis {
-            repeat(1000) {
-                router.fallbackNext(AcceleratorType.NPU_NNAPI, allAvailable)
-            }
-        }
-        // 1000 iterations must easily execute within 50ms
-        assertTrue(elapsed < 50, "1000 fallback evaluations took $elapsed ms, exceeding budget")
+        assertTrue(router.open(Accelerator.GPU).isFailure())
     }
 }

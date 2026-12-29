@@ -1,50 +1,45 @@
 package dev.antigravity.neuroshield.core.ai.domain
 
-import android.content.Context
 import dev.antigravity.neuroshield.core.ai.internal.AiEngineImpl
-import dev.antigravity.neuroshield.core.common.buffer.DirectBufferWrapper
+import dev.antigravity.neuroshield.core.common.domain.Accelerator
 import dev.antigravity.neuroshield.core.common.domain.DefaultDispatcherProvider
 import dev.antigravity.neuroshield.core.common.domain.DispatcherProvider
+import dev.antigravity.neuroshield.core.common.domain.InferenceBackend
 import dev.antigravity.neuroshield.core.common.domain.ShieldResult
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Public contract for On-Device AI Engine & Zero-Copy Hardware Acceleration.
- * Adheres strictly to SDD Section 4.2.
+ * Face detection pipeline: samples a camera frame into the model input, runs the BlazeFace short-range
+ * model on an [InferenceBackend], and decodes the boxes.
+ *
+ * This module has no model runtime of its own. The backend comes from an adapter module such as
+ * `:core:ai-litert`.
  */
 interface AiEngine {
-    val activeAccelerator: StateFlow<AcceleratorType>
+    /** The accelerator the loaded model runs on, or null while no model is loaded. */
+    val activeAccelerator: StateFlow<Accelerator?>
 
-    suspend fun initialize(config: InferenceConfig = InferenceConfig()): ShieldResult<Unit>
-    suspend fun switchAccelerator(newAccelerator: AcceleratorType): ShieldResult<Unit>
+    /**
+     * Loads the model on [requested], replacing a model that is already loaded. If [requested] cannot
+     * run the model, the CPU takes over and the returned status says so.
+     */
+    suspend fun initialize(requested: Accelerator = Accelerator.CPU): ShieldResult<AcceleratorStatus>
 
-    suspend fun processLiveness(
-        frameBuffer: DirectBufferWrapper,
-        width: Int,
-        height: Int,
-        pixelFormat: Int = PIXEL_FORMAT_YUV_420_888
-    ): ShieldResult<LivenessDetectionResult>
+    suspend fun detectFaces(frame: Frame): ShieldResult<FaceDetectionResult>
 
-    suspend fun detectDocumentBoundary(
-        frameBuffer: DirectBufferWrapper,
-        width: Int,
-        height: Int
-    ): ShieldResult<DocumentBoundaryResult>
-
+    /** Reloads the model on [accelerator], then times [iterations] runs after [warmUp] untimed ones. */
     suspend fun runSiliconBenchmark(
-        accelerator: AcceleratorType,
-        iterations: Int = 100
+        accelerator: Accelerator,
+        iterations: Int = 100,
+        warmUp: Int = 10
     ): ShieldResult<BenchmarkSuiteResult>
 
     fun release()
 
     companion object Factory {
-        const val PIXEL_FORMAT_RGBA_8888: Int = 1
-        const val PIXEL_FORMAT_YUV_420_888: Int = 35
-
         fun create(
-            context: Context? = null,
+            backend: InferenceBackend,
             dispatcherProvider: DispatcherProvider = DefaultDispatcherProvider()
-        ): AiEngine = AiEngineImpl(context, dispatcherProvider)
+        ): AiEngine = AiEngineImpl(backend, dispatcherProvider)
     }
 }

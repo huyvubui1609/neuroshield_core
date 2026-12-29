@@ -1,13 +1,13 @@
 package dev.antigravity.neuroshield.app.viewmodel
 
-import dev.antigravity.neuroshield.core.ai.domain.AcceleratorType
+import dev.antigravity.neuroshield.core.ai.domain.AcceleratorStatus
 import dev.antigravity.neuroshield.core.ai.domain.AiEngine
 import dev.antigravity.neuroshield.core.ai.domain.BenchmarkSuiteResult
 import dev.antigravity.neuroshield.core.ai.domain.BoundingBox
-import dev.antigravity.neuroshield.core.ai.domain.DocumentBoundaryResult
-import dev.antigravity.neuroshield.core.ai.domain.InferenceConfig
-import dev.antigravity.neuroshield.core.ai.domain.LivenessDetectionResult
-import dev.antigravity.neuroshield.core.common.buffer.DirectBufferWrapper
+import dev.antigravity.neuroshield.core.ai.domain.DetectedFace
+import dev.antigravity.neuroshield.core.ai.domain.FaceDetectionResult
+import dev.antigravity.neuroshield.core.ai.domain.Frame
+import dev.antigravity.neuroshield.core.common.domain.Accelerator
 import dev.antigravity.neuroshield.core.common.domain.DefaultDispatcherProvider
 import dev.antigravity.neuroshield.core.common.domain.ShieldResult
 import dev.antigravity.neuroshield.core.security.domain.CryptoVault
@@ -38,6 +38,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.nio.ByteBuffer
 import javax.crypto.Cipher
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -52,46 +53,34 @@ class BenchmarkPlaygroundViewModelUnitTest {
         security = testDispatcher
     )
 
+    private var gpuAvailable = true
+
     private val fakeAiEngine = object : AiEngine {
-        override val activeAccelerator = MutableStateFlow(AcceleratorType.CPU_NEON)
-        override suspend fun initialize(config: InferenceConfig): ShieldResult<Unit> = ShieldResult.Success(Unit)
-        override suspend fun switchAccelerator(newAccelerator: AcceleratorType): ShieldResult<Unit> {
-            activeAccelerator.value = newAccelerator
-            return ShieldResult.Success(Unit)
-        }
-        override suspend fun processLiveness(
-            frameBuffer: DirectBufferWrapper,
-            width: Int,
-            height: Int,
-            pixelFormat: Int
-        ): ShieldResult<LivenessDetectionResult> = ShieldResult.Success(
-            LivenessDetectionResult(
-                isRealFace = true,
-                livenessScore = 0.99f,
-                faceBounds = BoundingBox(0.2f, 0.2f, 0.8f, 0.8f),
-                inferenceLatencyMs = 12.0f,
-                acceleratorUsed = activeAccelerator.value
+        override val activeAccelerator = MutableStateFlow<Accelerator?>(null)
+        override suspend fun initialize(requested: Accelerator): ShieldResult<AcceleratorStatus> {
+            val active = if (requested == Accelerator.GPU && !gpuAvailable) Accelerator.CPU else requested
+            activeAccelerator.value = active
+            return ShieldResult.Success(
+                AcceleratorStatus(requested, active, initMs = 12f, failoverMs = if (active != requested) 40f else null)
             )
-        )
-        override suspend fun detectDocumentBoundary(
-            frameBuffer: DirectBufferWrapper,
-            width: Int,
-            height: Int
-        ): ShieldResult<DocumentBoundaryResult> = ShieldResult.Success(
-            DocumentBoundaryResult(
-                isDetected = true,
-                confidence = 0.95f,
-                corners = emptyList(),
-                inferenceLatencyMs = 10.0f,
-                acceleratorUsed = activeAccelerator.value
+        }
+        override suspend fun detectFaces(frame: Frame): ShieldResult<FaceDetectionResult> = ShieldResult.Success(
+            FaceDetectionResult(
+                faces = listOf(DetectedFace(BoundingBox(0.2f, 0.3f, 0.6f, 0.8f), 0.9f)),
+                preprocessMs = 1f,
+                inferenceMs = 2f,
+                accelerator = Accelerator.CPU
             )
         )
         override suspend fun runSiliconBenchmark(
-            accelerator: AcceleratorType,
-            iterations: Int
+            accelerator: Accelerator,
+            iterations: Int,
+            warmUp: Int
         ): ShieldResult<BenchmarkSuiteResult> = ShieldResult.Success(
             BenchmarkSuiteResult(
-                accelerator = accelerator,
+                status = AcceleratorStatus(accelerator, accelerator, initMs = 12f, failoverMs = null),
+                firstRunMs = 20f,
+                warmUpCount = warmUp,
                 iterationsCount = iterations,
                 p50LatencyMs = 9.5f,
                 p95LatencyMs = 14.2f,
@@ -170,12 +159,59 @@ class BenchmarkPlaygroundViewModelUnitTest {
         )
 
         advanceUntilIdle()
-        assertEquals(AcceleratorType.CPU_NEON, viewModel.uiState.value.activeAccelerator)
+        assertEquals(Accelerator.CPU, viewModel.uiState.value.activeAccelerator)
 
-        viewModel.switchAccelerator(AcceleratorType.NPU_NNAPI)
+        viewModel.switchAccelerator(Accelerator.GPU)
         advanceUntilIdle()
 
-        assertEquals(AcceleratorType.NPU_NNAPI, viewModel.uiState.value.activeAccelerator)
+        assertEquals(Accelerator.GPU, viewModel.uiState.value.activeAccelerator)
+        assertTrue(viewModel.uiState.value.statusMessage!!.startsWith("Model loaded on GPU"))
+    }
+
+    @Test
+    fun `switchAccelerator shows the accelerator that took over after a failover`() = runTest(testDispatcher) {
+        gpuAvailable = false
+        val viewModel = BenchmarkPlaygroundViewModel(
+            aiEngine = fakeAiEngine,
+            securityShield = fakeSecurityShield,
+            cryptoVault = fakeCryptoVault,
+            telemetryWatchdog = fakeTelemetryWatchdog,
+            dispatcherProvider = testDispatcherProvider
+        )
+        advanceUntilIdle()
+
+        viewModel.switchAccelerator(Accelerator.GPU)
+        advanceUntilIdle()
+
+        assertEquals(Accelerator.GPU, viewModel.uiState.value.requestedAccelerator)
+        assertEquals(Accelerator.CPU, viewModel.uiState.value.activeAccelerator)
+        assertEquals("GPU could not load the model. Running on CPU after 40.0ms", viewModel.uiState.value.statusMessage)
+
+        // The benchmark asks for the accelerator the user chose, so its result can show the failover.
+        viewModel.runSiliconBenchmark(10)
+        advanceUntilIdle()
+        assertEquals(Accelerator.GPU, viewModel.uiState.value.benchmarkResult?.status?.requested)
+    }
+
+    @Test
+    fun `onLiveCameraFrame mirrors the face box for the front camera only`() = runTest(testDispatcher) {
+        val viewModel = BenchmarkPlaygroundViewModel(
+            aiEngine = fakeAiEngine,
+            securityShield = fakeSecurityShield,
+            cryptoVault = fakeCryptoVault,
+            telemetryWatchdog = fakeTelemetryWatchdog,
+            dispatcherProvider = testDispatcherProvider
+        )
+        val frame = Frame.rgba(ByteBuffer.allocateDirect(4), width = 1, height = 1)
+
+        viewModel.onLiveCameraFrame(frame, isFront = false)
+        assertEquals(BoundingBox(0.2f, 0.3f, 0.6f, 0.8f), viewModel.uiState.value.detectedFaceBounds)
+
+        viewModel.onLiveCameraFrame(frame, isFront = true)
+        val mirrored = viewModel.uiState.value.detectedFaceBounds!!
+        assertEquals(0.4f, mirrored.left, 1e-6f)
+        assertEquals(0.8f, mirrored.right, 1e-6f)
+        assertEquals(0.3f, mirrored.top, 1e-6f)
     }
 
     @Test
