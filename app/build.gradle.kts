@@ -48,6 +48,12 @@ android {
     }
 }
 
+// Locks the versions that ship (app/gradle.lockfile) so osv-scanner checks exactly those.
+// Refresh after a dependency change: ./gradlew :app:dependencies --configuration releaseRuntimeClasspath --write-locks
+configurations.matching { it.name == "releaseRuntimeClasspath" }.configureEach {
+    resolutionStrategy.activateDependencyLocking()
+}
+
 dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:ai"))

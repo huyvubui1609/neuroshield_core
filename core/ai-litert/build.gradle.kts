@@ -35,6 +35,11 @@ dependencies {
     implementation(libs.litert) { exclude(group = "androidx.lifecycle", module = "lifecycle-runtime") }
     implementation(libs.litert.gpu) { exclude(group = "androidx.lifecycle", module = "lifecycle-runtime") }
     runtimeOnly(libs.androidx.lifecycle.runtime)
+    constraints {
+        implementation(libs.guava) {
+            because("LiteRT 2.5.0 asks for Guava 33.5.0, which has GHSA-xxph-c9ww-hj94 (fixed in 33.7.2)")
+        }
+    }
 
     testImplementation(kotlin("test"))
 }
