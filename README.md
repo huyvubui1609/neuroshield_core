@@ -68,7 +68,7 @@ Face boxes as fractions of the upright frame. The input buffer is zeroed after e
 
 ### Measured so far
 
-All of the following ran on an Android 15 (API 35) x86_64 **emulator**. That is a functional check. It says nothing
+All of the following ran on an Android 15 (API 35) x86_64 **emulator**, locally and in CI. That is a functional check. It says nothing
 about speed on a phone, and it runs the scalar C++ path, not the NEON one.
 
 | Check | Result |
@@ -97,7 +97,7 @@ From `./gradlew verifyAarSizes`, which fails the build when the core modules exc
 
 | | Uncompressed bytes |
 | :--- | ---: |
-| `:core:common` + `:core:ai` + `:core:security` + `:core:telemetry` release AARs | 256,629 |
+| `:core:common` + `:core:ai` + `:core:security` + `:core:telemetry` release AARs | 256,629 (255,369 in CI) |
 | `:core:ai-litert` release AAR (adapter code and the 229,746-byte model) | 241,755 |
 | `:core:genai` release AAR (adapter code; ML Kit GenAI and Play services come as dependencies) | 80,663 |
 | LiteRT in an arm64-v8a APK: `libLiteRt.so` | 6,181,944 |
@@ -170,8 +170,9 @@ dependency versions, and a MobSF static scan of the release APK against a baseli
 pipeline into another Android repository.
 
 The first osv-scanner run found a real issue: GHSA-xxph-c9ww-hj94 in Guava 33.5.0, pulled in by LiteRT 2.5.0. Guava is
-now forced to 33.7.2. gitleaks and osv-scanner were run locally with the pinned versions. The workflow has not run on
-GitHub yet, so the MobSF job is untested and has no baseline.
+now forced to 33.7.2. All three jobs have run and passed on GitHub Actions. MobSF's one high-severity finding, a missing
+signing certificate on the unsigned release APK, is the baseline. A pull request that shows each gate failing in CI
+has not been made; the failures were shown locally.
 
 ## Telemetry (`:core:telemetry`)
 

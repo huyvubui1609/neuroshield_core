@@ -18,13 +18,16 @@ every pull request.
 | osv-scanner on `app/gradle.lockfile` before the fix | locally, same version | exit code 1: GHSA-xxph-c9ww-hj94 in Guava 33.5.0, a dependency of LiteRT 2.5.0 |
 | osv-scanner after forcing Guava 33.7.2 | locally | no issues |
 | `mobsf_gate.py` | locally, on reports written by hand in MobSF's format | passes, fails on a new finding, reports a fixed one |
-| The workflow itself, MobSF included | GitHub Actions | not run yet |
+| The whole workflow | GitHub Actions, first run on commit `0659c47` | all three jobs passed: gitleaks scanned 33 commits, osv-scanner 123 packages, and MobSF reported one high-severity finding |
 
-The MobSF job has no baseline yet. Until one is committed it prints the high-severity findings, uploads them as a
-candidate baseline in the `mobsf-report` artifact, and passes with a warning. Review that file and commit it as
-`docs/security/mobsf-baseline.json`; from then on a new high-severity finding fails the job.
+That one MobSF finding is `cert:Missing Code Signing certificate`: the scanned APK is the unsigned release build,
+because the repository holds no release keystore. It is the only entry in
+[`mobsf-baseline.json`](mobsf-baseline.json). Any other high-severity finding fails the job.
 
-Not done: a pull request that demonstrates each gate failing in CI.
+When a repository has no baseline file, the job prints the high-severity findings, uploads them as a candidate
+baseline in the `mobsf-report` artifact, and passes with a warning. That is how the baseline above was made.
+
+Not done: a pull request that demonstrates each gate failing in CI. The failures were shown locally only.
 
 ## Using it in another Android repository
 
