@@ -27,10 +27,11 @@
    - A LiteRT session owns one dedicated thread, because LiteRT expects a model to be created, run and closed on the same thread.
 5. **Zero-Dependency Core, Opt-In Adapters (NFR-03):**
    - The four core modules (`:core:common`, `:core:ai`, `:core:security`, `:core:telemetry`) together must remain $\le 1.8\text{ MB}$ uncompressed and bring in no third-party runtime. `./gradlew verifyAarSizes` enforces this.
-   - A model runtime lives in an adapter module that an app opts into: `:core:ai-litert` for LiteRT, `:core:genai` planned. Adapters are exempt from the size budget; the same task measures them and the README publishes the numbers.
+   - A model runtime lives in an adapter module that an app opts into: `:core:ai-litert` for LiteRT, `:core:genai` for the Gemini API and Gemini Nano (ML Kit GenAI). Adapters are exempt from the size budget; the same task measures them and the README publishes the numbers.
    - Every dependency, core or adapter, is pinned in [gradle/libs.versions.toml](gradle/libs.versions.toml). Libraries outside the catalog are prohibited.
 6. **Strict Multi-Module Boundary & Encapsulation:**
    - Core submodules (`:core:ai`, `:core:security`, `:core:telemetry`) must **never** depend on each other. All shared contracts flow through `:core:common`.
+   - A model is untrusted. Anything a language model asks for goes through `SecureAgent`: the integrity gate, the tool allow-list with argument checks, the quoted-from-the-user rule and confirmation for money-moving tools, and the output field allow-list. Never call a tool straight from model output.
    - Adapter modules depend on `:core:common` and their runtime only. Core modules never depend on an adapter; the inference contract (`InferenceBackend`) lives in `:core:common`.
    - All internal implementation classes and native JNI bindings must use `internal` visibility. Public API surface is restricted strictly to module interfaces and companion factories (`Factory.create(...)`).
 
@@ -123,6 +124,8 @@ neuroshield_core/
 │   │   └── src/main/kotlin/...                # AiEngine, AcceleratorRouter, BlazeFace decoder
 │   ├── ai-litert/                             # Opt-in adapter: LiteRT runtime and the BlazeFace model
 │   │   └── src/main/kotlin/...                # LiteRtBackend (InferenceBackend over CompiledModel)
+│   ├── genai/                                 # Opt-in adapter: SecureAgent, Gemini API and Gemini Nano backends
+│   │   └── src/main/kotlin/...                # ChatModel, Tool, SecureAgent, GeminiChatModel, OnDeviceChatModel
 │   ├── security/                              # Anti-Tamper Shield & Keystore Vault
 │   │   ├── src/main/cpp/                      # POSIX /proc scanner, explicit_bzero zeroization
 │   │   └── src/main/kotlin/...                # SecurityShield, CryptoVault, Biometrics
