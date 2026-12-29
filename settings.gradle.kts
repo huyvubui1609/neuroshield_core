@@ -23,5 +23,6 @@ rootProject.name = "neuroshield-core"
 include(":app")
 include(":core:common")
 include(":core:ai")
+include(":core:ai-litert")
 include(":core:security")
 include(":core:telemetry")
