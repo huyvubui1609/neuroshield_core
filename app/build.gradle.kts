@@ -1,8 +1,16 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
+
+// The Gemini API key for the assistant demo comes from local.properties (gemini.api.key=...), which is not in
+// version control. Without it the app builds and only the on-device model can answer.
+val geminiApiKey: String = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}.getProperty("gemini.api.key", "")
 
 android {
     namespace = "dev.antigravity.neuroshield"
@@ -16,6 +24,7 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "GEMINI_API_KEY", "\"$geminiApiKey\"")
     }
 
     buildTypes {
@@ -39,6 +48,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     kotlin {
@@ -58,6 +68,7 @@ dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:ai"))
     implementation(project(":core:ai-litert"))
+    implementation(project(":core:genai"))
     implementation(project(":core:security"))
     implementation(project(":core:telemetry"))
 
@@ -73,6 +84,7 @@ dependencies {
 
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.org.json)
 
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)

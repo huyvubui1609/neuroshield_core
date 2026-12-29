@@ -10,7 +10,7 @@ plugins {
 // runtime they bring into an app are measured and printed, not capped.
 tasks.register("verifyAarSizes") {
     val coreModules = listOf("common", "ai", "security", "telemetry")
-    val adapterModules = listOf("ai-litert")
+    val adapterModules = listOf("ai-litert", "genai")
     val limitBytes = 1_800_000L
     val aars = (coreModules + adapterModules).associateWith {
         layout.projectDirectory.file("core/$it/build/outputs/aar/$it-release.aar").asFile
