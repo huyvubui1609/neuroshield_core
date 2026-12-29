@@ -21,7 +21,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, ExperimentalStdlibApi::class)
 class TelemetryWatchdogUnitTest {
 
     private lateinit var watchdog: TelemetryWatchdog
@@ -92,7 +92,7 @@ class TelemetryWatchdogUnitTest {
 
             assertNotNull(receivedEvent)
             assertTrue(receivedEvent is TelemetryEvent.StartupComplete)
-            val eventReport = (receivedEvent as TelemetryEvent.StartupComplete).report
+            val eventReport = receivedEvent.report
             assertEquals(120L, eventReport.processForkToApplicationCreateMs)
             assertEquals(280L, eventReport.applicationCreateToFirstDrawMs)
             assertEquals(400L, eventReport.totalColdStartDurationMs)
