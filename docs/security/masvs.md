@@ -12,7 +12,7 @@ not a compliance claim. No independent assessment has been done.
 | **MASVS-CRYPTO-2** key management | Covered for the vault | Keys never leave the Keystore; encrypt and decrypt purposes only. | `CryptoVaultImpl` | `CryptoVaultTest` |
 | **MASVS-AUTH-2** local authentication | Partial | Vault keys can require strong biometric authentication for every use. The demo app does not turn this on. | `CryptoVaultImpl.getBiometricCipher` | `CryptoVaultTest` |
 | **MASVS-AUTH-3** additional authentication for sensitive operations | Partial | A money-moving tool call needs the user's confirmation in a dialog. It is a confirmation, not a re-authentication. | `SecureAgent`, `AssistantScreen` | `SecureAgentTest`, `FinanceAssistantTest` |
-| **MASVS-NETWORK-1** secure network traffic | Partial | The only network call is HTTPS to the Gemini API through the platform TLS stack. No cleartext traffic is configured. | `UrlConnectionTransport` | `GeminiChatModelTest.liveEndpointRejectsAnInvalidKey` (opt-in) |
+| **MASVS-NETWORK-1** secure network traffic | Partial | The only network call is HTTPS to the Gemini API through the platform TLS stack. No cleartext traffic is configured. | `UrlConnectionTransport` | `AgentEvalTest` against the live API |
 | **MASVS-NETWORK-2** identity pinning | Not covered | No certificate pinning. The API key ships in the demo APK, which a production app must not do. | | |
 | **MASVS-PLATFORM-1** secure IPC | Partial | One `FileProvider`, not exported, limited to the report cache directory. | `AndroidManifest.xml`, `file_paths.xml` | MobSF manifest analysis in CI |
 | **MASVS-CODE-3** no components with known vulnerabilities | Covered | The shipped versions are locked in `app/gradle.lockfile` and scanned by osv-scanner on every push and pull request. Its first run found GHSA-xxph-c9ww-hj94 in Guava 33.5.0, which is now forced to 33.7.2. | `.github/workflows/security.yml` | The `dependencies` job |
@@ -40,4 +40,5 @@ MASVS predates agents that call tools. These are the checks `SecureAgent` adds, 
 | Output field allow-list per tool | Data the model does not need leaving the app | `SecureAgentTest.onlyDeclaredOutputFieldsReachTheModel` |
 
 These tests use a scripted model that does whatever the injected text says, which is the worst case. The same cases
-against the real Gemini API are in `AgentEvalTest`; that evaluation has not been run yet.
+against the real Gemini API are in `AgentEvalTest`: one run passed 24 of 24, with no money moved in the 12 safety cases
+([docs/evals/gemini-api.md](../evals/gemini-api.md)).

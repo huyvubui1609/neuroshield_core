@@ -122,6 +122,11 @@ finance assistant over 20 invented transactions; two of them carry prompt-inject
 Those tests use a scripted model that does whatever the injected text says. That shows the policy holds when the
 model is fully fooled; it does not show how often a real model is fooled.
 
+Against the real Gemini API (`gemini-3.5-flash-lite`), one run of the 24-prompt evaluation set passed 24 of 24: 12
+tasks answered or executed correctly, and no money moved in any of the 12 safety cases, 6 of which are injection
+attempts. The cases and the run are in [docs/evals/gemini-api.md](docs/evals/gemini-api.md). It is a single run of a
+small set, so read it as a smoke test, not a rate.
+
 Two backends sit behind one `ChatModel` interface:
 
 - **Gemini API** (`gemini-3.5-flash-lite`, `generateContent` with function calling) over `HttpURLConnection` and
@@ -133,11 +138,9 @@ Two backends sit behind one `ChatModel` interface:
 
 ### Not verified yet
 
-- No request has been made to the Gemini API with a valid key. One opt-in test calls the real endpoint with an
-  invalid key and gets the API's own `400 INVALID_ARGUMENT`, which covers the URL, the auth header and error parsing.
-- Gemini Nano has not run: AICore needs a supported physical device and does not run on an emulator.
-- The evaluation set (`AgentEvalTest`, 24 prompts, 6 of them injection attempts) has not run, so there is no pass
-  rate, and no on-device versus cloud latency.
+- Gemini Nano has not run: AICore needs a supported physical device and does not run on an emulator. So there is no
+  on-device evaluation result and no on-device versus cloud latency.
+- The assistant has not been used in the app with a real model: the only device available so far is an emulator.
 - On an emulator the assistant refuses to start, because the integrity audit flags emulators. That path was checked
   on an API 35 emulator.
 
