@@ -61,28 +61,28 @@ sealed class ShieldError(
     // --- AI Subsystem Errors ---
     sealed class AiError(message: String, cause: Throwable? = null) : ShieldError(message, cause) {
         data class ModelLoadFailed(val modelPath: String, override val cause: Throwable? = null) :
-            AiError("Không thể tải model tensor từ: $modelPath", cause)
+            AiError("Failed to load model: $modelPath", cause)
 
         data class AcceleratorUnavailable(val requestedType: String) :
-            AiError("Bộ tăng tốc phần cứng $requestedType không khả dụng trên thiết bị này")
+            AiError("Accelerator $requestedType is not available on this device")
 
         data class InferenceExecutionFailed(val statusCode: Int, override val message: String) :
-            AiError("Lỗi thực thi inference C++ (Mã: $statusCode): $message")
+            AiError("Inference failed (status $statusCode): $message")
 
         data class InvalidBufferFormat(val expectedSize: Int, val actualSize: Int) :
-            AiError("Kích thước DirectByteBuffer không hợp lệ. Mong đợi: $expectedSize, Nhận: $actualSize")
+            AiError("Invalid DirectByteBuffer size. Expected: $expectedSize, actual: $actualSize")
     }
 
     // --- Security Subsystem Errors ---
     sealed class SecurityError(message: String, cause: Throwable? = null) : ShieldError(message, cause) {
         data class DeviceIntegrityCompromised(val detectedThreats: List<String>) :
-            SecurityError("Phát hiện xâm phạm tính toàn vẹn: ${detectedThreats.joinToString()}")
+            SecurityError("Device integrity compromised: ${detectedThreats.joinToString()}")
 
-        data class StrongBoxUnavailable(override val message: String = "Thiết bị không hỗ trợ StrongBox Keymaster HSM") :
+        data class StrongBoxUnavailable(override val message: String = "This device has no StrongBox Keymaster HSM") :
             SecurityError(message)
 
         data class BiometricAuthFailed(val errorCode: Int, override val message: String) :
-            SecurityError("Xác thực sinh trắc học thất bại (Code: $errorCode): $message")
+            SecurityError("Biometric authentication failed (code $errorCode): $message")
 
         data class CryptographicOperationFailed(override val message: String, override val cause: Throwable? = null) :
             SecurityError(message, cause)
