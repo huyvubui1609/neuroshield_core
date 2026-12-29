@@ -5,11 +5,12 @@
 <h1 align="center">NeuroShield Core</h1>
 
 <p align="center">
-  <strong>Android SDK modules for on-device face detection, tamper checks with a hardware-backed key vault, and frame telemetry.</strong>
+  <strong>Android SDK modules for on-device face detection, a tool-calling assistant that treats its model as untrusted, tamper checks with a hardware-backed key vault, and frame telemetry.</strong>
 </p>
 
 <p align="center">
   <a href="https://github.com/huyvubui1609/neuroshield_core/actions/workflows/ci.yml"><img src="https://github.com/huyvubui1609/neuroshield_core/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/huyvubui1609/neuroshield_core/actions/workflows/security.yml"><img src="https://github.com/huyvubui1609/neuroshield_core/actions/workflows/security.yml/badge.svg" alt="Security" /></a>
   <a href="https://android.com"><img src="https://img.shields.io/badge/Platform-Android%20API%2026%2B-brightgreen.svg?style=flat-square" alt="Android API" /></a>
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.3.21-7F52FF.svg?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" /></a>
   <a href="https://ai.google.dev/edge/litert"><img src="https://img.shields.io/badge/LiteRT-2.5.0-4285F4.svg?style=flat-square" alt="LiteRT" /></a>
@@ -21,7 +22,7 @@
 
 ## What this is
 
-Five Gradle modules and a demo app. Every statement in this README names the code or the measurement behind it.
+Six Gradle modules and a demo app. Every statement in this README names the code or the measurement behind it.
 What is not implemented is listed under [Not implemented](#not-implemented).
 
 | Module | What it does | Depends on |
@@ -29,9 +30,10 @@ What is not implemented is listed under [Not implemented](#not-implemented).
 | `:core:common` | `ShieldResult`, `DispatcherProvider`, 64-byte aligned `DirectBufferWrapper`, and the `InferenceBackend` contract | coroutines |
 | `:core:ai` | Face detection pipeline: NEON frame preprocessing in C++, BlazeFace box decoding, accelerator failover, benchmark. It has no model runtime of its own. | `:core:common` |
 | `:core:ai-litert` | Opt-in adapter: runs the bundled BlazeFace model with LiteRT 2.5.0 on the CPU or the GPU | `:core:common`, LiteRT |
+| `:core:genai` | Opt-in adapter: `SecureAgent`, a tool-calling loop with an integrity gate, a tool policy and data minimization, over the Gemini API or Gemini Nano on the device | `:core:common`, ML Kit GenAI |
 | `:core:security` | `/proc` inspection in C++, root and emulator indicators, APK signature digest, AES-GCM key vault in StrongBox or the TEE | `:core:common` |
 | `:core:telemetry` | Frame timing through JankStats and `OnFrameMetricsAvailableListener`, heap sampling, cold-start report | `:core:common`, JankStats |
-| `:app` | Demo: live camera face box, accelerator switch, benchmark, integrity status | all of the above |
+| `:app` | Demo: live camera face box, accelerator switch, benchmark, integrity status, and a finance assistant over synthetic transactions | all of the above |
 
 The v0.4.0 release APK predates the real model. Its "liveness" and "document" results came from a hand-written
 filter, not from a model, and its per-accelerator numbers all came from the same CPU code. No build of the current
@@ -95,13 +97,49 @@ From `./gradlew verifyAarSizes`, which fails the build when the core modules exc
 
 | | Uncompressed bytes |
 | :--- | ---: |
-| `:core:common` + `:core:ai` + `:core:security` + `:core:telemetry` release AARs | 251,969 |
+| `:core:common` + `:core:ai` + `:core:security` + `:core:telemetry` release AARs | 256,629 |
 | `:core:ai-litert` release AAR (adapter code and the 229,746-byte model) | 241,755 |
+| `:core:genai` release AAR (adapter code; ML Kit GenAI and Play services come as dependencies) | 80,663 |
 | LiteRT in an arm64-v8a APK: `libLiteRt.so` | 6,181,944 |
 | `libLiteRtClGlAccelerator.so` (GPU) | 4,218,336 |
 | `liblitert_jni.so` | 237,240 |
 
 LiteRT also brings Guava, `kotlinx-coroutines-guava` and `androidx.lifecycle:lifecycle-runtime` into the app.
+
+## Assistant (`:core:genai`)
+
+`SecureAgent` runs a tool-calling conversation and checks, in code, everything the model asks for. The demo is a
+finance assistant over 20 invented transactions; two of them carry prompt-injection text.
+
+| Control | What the code does | Test |
+| :--- | :--- | :--- |
+| Integrity gate | Before every turn the agent asks the integrity audit. On a device that fails it, or when the audit cannot run, the model is not called and nothing leaves the app. | `SecureAgentTest`, `FinanceAssistantTest` |
+| Tool policy | Only the tools handed to the agent can run. Arguments are checked against the declared names and types and the tool's own limits. | `SecureAgentTest` |
+| Injection cannot move money | A money-moving tool runs only when every argument, recipient and amount, appears in the user's own current message. A recipient or amount that arrives in transaction data is blocked before the user is even asked. | `SecureAgentTest.injectedInstructionsInTransactionDataCannotMoveMoney`, `FinanceAssistantTest` |
+| Confirmation | After that check, the user confirms the transfer in a dialog. | `SecureAgentTest`, `FinanceAssistantTest` |
+| Data minimization | The model receives only the output fields a tool declares. Account numbers and row ids are dropped. Request and response buffers are zeroed after each call; the JVM Strings built from them cannot be. | `SecureAgentTest`, `GeminiChatModelTest` |
+
+Those tests use a scripted model that does whatever the injected text says. That shows the policy holds when the
+model is fully fooled; it does not show how often a real model is fooled.
+
+Two backends sit behind one `ChatModel` interface:
+
+- **Gemini API** (`gemini-3.5-flash-lite`, `generateContent` with function calling) over `HttpURLConnection` and
+  `org.json`, with no SDK. The key is read from `gemini.api.key` in `local.properties`, which is not in version
+  control. A key inside an APK can be extracted, so this is a demo setup; a production app would call its own server.
+- **Gemini Nano** on the device, through ML Kit's Prompt API on AICore. The Prompt API is text in, text out, so the
+  tools are described in the prompt and the model calls one by answering with a JSON object. The cloud model is used
+  only when the device reports no usable on-device model, and each answer names the model that produced it.
+
+### Not verified yet
+
+- No request has been made to the Gemini API with a valid key. One opt-in test calls the real endpoint with an
+  invalid key and gets the API's own `400 INVALID_ARGUMENT`, which covers the URL, the auth header and error parsing.
+- Gemini Nano has not run: AICore needs a supported physical device and does not run on an emulator.
+- The evaluation set (`AgentEvalTest`, 24 prompts, 6 of them injection attempts) has not run, so there is no pass
+  rate, and no on-device versus cloud latency.
+- On an emulator the assistant refuses to start, because the integrity audit flags emulators. That path was checked
+  on an API 35 emulator.
 
 ## Security (`:core:security`)
 
@@ -115,8 +153,22 @@ LiteRT also brings Guava, `kotlinx-coroutines-guava` and `androidx.lifecycle:lif
   to the TEE when the device has none. Keys can require biometric authentication.
 - **Zeroization.** Native buffers are cleared with `explicit_bzero` on API 28+, or a volatile loop below that.
 
+[docs/security/masvs.md](docs/security/masvs.md) maps these controls and the agent's to OWASP MASVS, row by row, with what
+is partial or missing.
+
 These are client-side checks. An attacker who controls the device can patch them out; they raise the cost, they do
 not make tampering impossible.
+
+## Security pipeline
+
+Three CI gates in [security.yml](.github/workflows/security.yml): gitleaks on the git history, osv-scanner on the locked
+dependency versions, and a MobSF static scan of the release APK against a baseline.
+[docs/security/pipeline.md](docs/security/pipeline.md) says what each one has caught so far and how to copy the
+pipeline into another Android repository.
+
+The first osv-scanner run found a real issue: GHSA-xxph-c9ww-hj94 in Guava 33.5.0, pulled in by LiteRT 2.5.0. Guava is
+now forced to 33.7.2. gitleaks and osv-scanner were run locally with the pinned versions. The workflow has not run on
+GitHub yet, so the MobSF job is untested and has no baseline.
 
 ## Telemetry (`:core:telemetry`)
 
@@ -131,6 +183,8 @@ reports cold-start timings recorded by `ColdStartTracer`.
 - Face keypoints. The model outputs six per face; only the box is decoded.
 - Landscape screens. The demo uses the sensor orientation as the frame rotation, which is right in portrait only.
 - A published AAR. The modules build from source.
+- Certificate pinning, Play Integrity attestation, code obfuscation.
+- Native function calling on Gemini Nano (it needs Nano 4 and is experimental) and the ML Kit agent API (alpha).
 
 ## Build and verify
 
@@ -173,6 +227,17 @@ val frame = Frame.yuv420(
 )
 val result = engine.detectFaces(frame) // boxes, scores, timings, and the accelerator that ran
 
+// Assistant: on-device model first, the cloud model as fallback. The agent enforces the tool policy.
+val model = OnDeviceChatModel.create(cloudFallback = GeminiChatModel.create(apiKey))
+val agent = SecureAgent(
+    model = model,
+    tools = tools,                       // the only tools that can ever run
+    systemPrompt = "You are a finance assistant.",
+    isDeviceTrusted = { (shield.performIntegrityAudit() as? ShieldResult.Success)?.data?.isClean == true },
+    confirm = { call -> askTheUser(call) } // for tools declared with movesMoney = true
+)
+val reply = agent.send("Transfer 200000 to Lan") // text, outcome, tool events, and the model that answered
+
 // Integrity audit and key vault
 val shield = SecurityShield.create(context)
 val audit = shield.performIntegrityAudit() // ShieldResult<TamperStatus>
@@ -187,6 +252,8 @@ telemetry.startWindowFrameTracking(activity)
 
 - [docs/plan/ROADMAP-v0.5-v0.8.md](docs/plan/ROADMAP-v0.5-v0.8.md): what is planned and why
 - [docs/models.md](docs/models.md): the model, its source, license and checksum
+- [docs/security/masvs.md](docs/security/masvs.md): the controls mapped to OWASP MASVS
+- [docs/security/pipeline.md](docs/security/pipeline.md): the CI security gates and how to reuse them
 - [SDD.md](SDD.md): design, with the v0.5 amendment in section 0
 - [BRD.md](BRD.md): the original product vision, not kept in step with the code
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): licenses of the model, LiteRT and the test image
@@ -194,4 +261,4 @@ telemetry.startWindowFrameTracking(activity)
 ## License
 
 NeuroShield Core is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). Commercial use needs a
-separate license. The bundled model and LiteRT are Apache License 2.0; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+separate license. The bundled model and LiteRT are Apache License 2.0 and ML Kit GenAI is under the ML Kit Terms of Service; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
