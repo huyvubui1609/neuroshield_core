@@ -7,12 +7,27 @@
 
 ### Document Control & Governance
 - **Document Identifier:** `NEUROSHIELD-CORE-SDD-V1`
-- **Revision:** 1.0.0
+- **Revision:** 1.1.0 (v0.5 amendment, section 0)
 - **Author:** Principal Mobile Platform Architect (Google / Meta Engineering Standard)
 - **Status:** Architectural Baseline / Approved for Implementation
 - **Classification:** Public System Architecture Blueprint & Engineering Specification
 - **Workspace Target:** `C:\Users\Vu Bui\StudioProjects\neuroshield_core`
 - **Governing Baseline:** Aligned strictly with [BRD.md](file:///C:/Users/Vu%20Bui/StudioProjects/neuroshield_core/BRD.md) and [libs.versions.toml](file:///C:/Users/Vu%20Bui/StudioProjects/neuroshield_core/gradle/libs.versions.toml)
+
+---
+
+## 0. Revision 1.1.0: v0.5 Amendment
+
+This section records what changed for v0.5 (see [docs/plan/ROADMAP-v0.5-v0.8.md](docs/plan/ROADMAP-v0.5-v0.8.md)). Where it disagrees with a later section, this section wins. Sections 3, 4.1 and 4.2 and the rows of 2.1 and 5.1 it touches were updated in place. The Phase 3 tasks in section 6 and the NNAPI row in section 7.1 describe the superseded v0.4 design and are kept as history.
+
+1. **Adapter modules resolve NFR-03.** The 1.8 MB, no-third-party-runtime budget applies to the four core modules (`:core:common`, `:core:ai`, `:core:security`, `:core:telemetry`). A model runtime lives in an adapter module that an app opts into: `:core:ai-litert` today, `:core:genai` planned. An adapter depends on `:core:common` and its runtime only, and no core module depends on an adapter. `./gradlew verifyAarSizes` enforces the budget and prints the adapter sizes.
+2. **The inference contract is in `:core:common`** (`InferenceBackend`, `InferenceSession`, `Accelerator`). `:core:ai` owns the pipeline around it; `:core:ai-litert` implements it with the CompiledModel API of LiteRT 2.5.0.
+3. **`:core:ai` has no inference fallback of its own.** v0.4 shipped a hand-written 8x8 gradient filter with heuristics and presented it as two models. That code and its `.bin` files were deleted. `AiEngine` cannot be created without a backend.
+4. **One model:** MediaPipe BlazeFace short-range ([docs/models.md](docs/models.md)). The feature is face detection. Liveness and document-boundary detection went away with the fake kernels.
+5. **Accelerators are CPU (XNNPACK) and GPU (LiteRT's OpenCL/OpenGL accelerator).** LiteRT 2.5.0 has no NNAPI delegate, and the vendor NPU runtimes are not integrated. The reported accelerator is the one the session runs on. A failover to the CPU is timed (`AcceleratorStatus.failoverMs`); the 50 ms figure of v0.4 was never measured and is gone.
+6. **Zero-copy boundary.** Camera planes are read in place through `GetDirectBufferAddress` and sampled straight into a 64-byte aligned 128x128x3 float32 tensor. LiteRT's Kotlin API then copies that tensor (196,608 bytes) into its own buffer with `TensorBuffer.write(ByteBuffer)`, because it cannot wrap caller memory. Outputs are read back into preallocated direct buffers.
+7. **Threading.** LiteRT expects one thread to create, run and close a model, so each LiteRT session owns a single thread. Callers still reach it through `DispatcherProvider.inference`.
+8. **Kotlin 2.3.21.** LiteRT 2.5.0 ships Kotlin metadata 2.4.0, which Kotlin 2.0.21 cannot read. 2.3.21 reads it and is the newest release that builds without warnings on AGP 8.7.2 and Gradle 8.14.
 
 ---
 
@@ -49,7 +64,7 @@ flowchart TB
             AiEngine["AiEngine (Pipeline Coordinator)"]
             AccelRouter["Hardware Accelerator Router (Dynamic Fallback)"]
             NativeAiJNI["NativeAiBridge (JNI C++20)"]
-            SiliconBackends["Silicon HAL (CPU NEON / GPU Vulkan / NPU NNAPI)"]
+            SiliconBackends["InferenceBackend (:core:ai-litert: CPU XNNPACK / GPU)"]
         end
 
         subgraph ModuleSec[":core:security (Anti-Tamper & Cryptography)"]
@@ -79,7 +94,7 @@ flowchart TB
     TelemetryWatchdog --> ModuleCommon
 
     AiEngine --> NativeAiJNI
-    NativeAiJNI --> SiliconBackends
+    AiEngine --> SiliconBackends
 
     SecurityShield --> NativeSecJNI
     NativeSecJNI --> KernelInspector
@@ -101,13 +116,13 @@ Mọi thành phần kỹ thuật được chọn lọc khắt khe, tuân thủ �
 
 | Domain | Technology / Component | Version / Standard | Lựa chọn thay thế bị loại bỏ | Technical Rationale & Trade-off Analysis |
 | :--- | :--- | :--- | :--- | :--- |
-| **Primary Language** | Kotlin | `2.0.21` (K2 Compiler) | Java 17 / Scala | K2 compiler tối ưu hóa thời gian biên dịch, hỗ trợ hoàn hảo Kotlin Coroutines, Sealed Hierarchies, Value Classes không tốn allocation. |
+| **Primary Language** | Kotlin | `2.3.21` (K2 Compiler) | Java 17 / Scala | K2 compiler tối ưu hóa thời gian biên dịch, hỗ trợ hoàn hảo Kotlin Coroutines, Sealed Hierarchies, Value Classes không tốn allocation. |
 | **Native Language** | C++20 | NDK r26+ (LLVM Clang 17+) | C++14 / Rust JNI | C++20 mang lại `std::span`, `<concepts>`, `std::bit_cast` và SIMD intrinsics mà không cần runtime overhead. Rust JNI bị loại bỏ vì làm phình binary size vượt ngân sách 1.8MB và tăng độ phức tạp toolchain. |
 | **Build System** | Gradle Kotlin DSL & AGP | AGP `8.7.2`, Gradle `8.7+` | Groovy Gradle | Type-safe Kotlin DSL, tận dụng Version Catalog `libs.versions.toml`, tối ưu hóa configuration caching và build graph resolution. |
 | **UI Framework** | Jetpack Compose (Material 3) | BOM `2024.11.00`, M3 `1.3.1` | Android XML Views | Declarative UI loại bỏ chi phí XML inflation và view hierarchy traversal; hỗ trợ recomposition skipping và direct `StateFlow` collection. |
 | **Lifecycle & App Control** | AndroidX Lifecycle & Activity | Core KTX `1.15.0`, Lifecycle `2.8.7`, Activity `1.9.3` | Custom Lifecycle Watchers | Chuẩn Google Modern Android, quản lý vòng đời an toàn theo UI lifecycle với `repeatOnLifecycle`. |
 | **Concurrency & Async** | Kotlin Coroutines & Flows | `1.9.0` (Core + Android) | RxJava 3 / Java Threads | Structured concurrency, triệt tiêu memory leak, kiểm soát cooperative cancellation, chi phí bộ nhớ per-coroutine chỉ vài byte so với 1MB per-OS-thread. |
-| **Hardware AI Acceleration** | Native NNAPI & Vulkan / LiteRT | NDK Native APIs (`<android/NeuralNetworks.h>`, `<vulkan/vulkan.h>`) | Heavyweight Python/ONNX Fat-AARs (>50MB) | Sử dụng trực tiếp C API của Android NDK và LiteRT C API để dispatch lệnh inference thẳng xuống NPU/GPU silicon mà không làm phình kích thước AAR. |
+| **Hardware AI Acceleration** | LiteRT CompiledModel API, in the `:core:ai-litert` adapter | `com.google.ai.edge.litert:litert` and `litert-gpu` `2.5.0` | Hand-written kernels in `:core:ai`; the deprecated `Interpreter` API; NNAPI (absent from LiteRT 2.x) | The runtime stays out of the core AARs, so the 1.8 MB budget holds. CPU runs through XNNPACK, GPU through LiteRT's OpenCL/OpenGL accelerator. |
 | **Mobile Cryptography** | Android Keystore & StrongBox | `androidx.security:security-crypto:1.1.0-alpha06` + Platform APIs | BouncyCastle / Software OpenSSL | Khóa sinh ra trực tiếp trong phần cứng chống can thiệp (EAL5+ Secure Element). BouncyCastle bị loại bỏ vì lưu khóa trên RAM phần mềm, dễ bị dump bởi Root. |
 | **Integrity & Anti-Tamper** | Native POSIX Kernel C++ Scanner | POSIX Linux Syscalls (`openat`, `read`, `close`) | RootBeer / Java File API | Các thư viện Java kiểm tra Root/Hook rất dễ bị bypass qua Frida hook `File.exists()`. Đọc trực tiếp `/proc/self/maps` bằng C++ POSIX bypass hoàn toàn tầng hooking của ART. |
 | **UI Jank Telemetry** | AndroidX Metrics Performance | `androidx.metrics:metrics-performance:1.0.0-alpha03` (JankStats) | Firebase Performance / Dynatrace | JankStats hoạt động trực tiếp qua `Window.OnFrameMetricsAvailableListener`, đo chính xác từng frame VSYNC với chi phí dưới 0.2ms, không reflection, không mạng. |
@@ -131,7 +146,7 @@ Dự án được phân rã thành 5 module độc lập tuyệt đối, loại 
    - Chứa các Data Contracts cốt lõi: `ShieldResult<T>`, `ShieldError`, `DispatcherProvider`, `DirectBufferWrapper`.
 2. **`:core:ai` (Edge AI Engine & Hardware Accelerators):**
    - Phụ thuộc: `implementation(project(":core:common"))`.
-   - Chứa: NDK C++20 JNI bridge, dynamic accelerator router (CPU NEON, GPU Vulkan, NPU NNAPI), pre/post tensor processing.
+   - Contains: the NEON frame preprocessor (C++20 JNI), the BlazeFace decoder, `AcceleratorRouter` (the requested accelerator, with a measured CPU failover) and the benchmark. It runs a model only through an `InferenceBackend`.
 3. **`:core:security` (Hardened Mobile Shield & Keystore):**
    - Phụ thuộc: `implementation(project(":core:common"))`, `implementation(libs.androidx.security.crypto)`.
    - Chứa: NDK C++20 kernel `/proc` scanner, anti-Frida sentinels, StrongBox KeyStore derivation, Biometric crypto binding, memory zeroization.
@@ -140,6 +155,10 @@ Dự án được phân rã thành 5 module độc lập tuyệt đối, loại 
    - Chứa: AndroidX JankStats lifecycle observer, FrameMetrics listener, heap/native allocation velocity tracker, cold-start profiler.
 5. **`:app` (Playground & Interactive Benchmark Harness):**
    - Phụ thuộc: `implementation(project(":core:common"))`, `implementation(project(":core:ai"))`, `implementation(project(":core:security"))`, `implementation(project(":core:telemetry"))` cùng toàn bộ Compose dependencies.
+
+6. **`:core:ai-litert` (LiteRT adapter, opt-in):**
+   - Depends on: `implementation(project(":core:common"))`, `implementation(libs.litert)`, `implementation(libs.litert.gpu)`.
+   - Contains: `LiteRtBackend`, the `InferenceBackend` implementation over LiteRT's CompiledModel API, and the bundled BlazeFace short-range model. `:app` depends on it; no core module does.
 
 ```mermaid
 graph TD
@@ -152,18 +171,22 @@ graph TD
     CoreSec[":core:security (Anti-Tamper & Keystore)"]:::core
     CoreTel[":core:telemetry (Jank & Mem Watchdog)"]:::core
     CoreCommon[":core:common (Contracts & Dispatchers)"]:::common
+    CoreAiLiteRt[":core:ai-litert (LiteRT adapter, opt-in)"]:::core
 
     App --> CoreAI
     App --> CoreSec
     App --> CoreTel
     App --> CoreCommon
+    App --> CoreAiLiteRt
 
     CoreAI --> CoreCommon
     CoreSec --> CoreCommon
     CoreTel --> CoreCommon
+    CoreAiLiteRt --> CoreCommon
 
     %% Enforce Boundary Rules
     CoreAI -.->|PROHIBITED| CoreSec
+    CoreAI -.->|PROHIBITED| CoreAiLiteRt
     CoreSec -.->|PROHIBITED| CoreTel
     CoreTel -.->|PROHIBITED| CoreAI
     CoreCommon -.->|PROHIBITED| App
@@ -173,6 +196,7 @@ graph TD
 - **Quy tắc `internal` modifier:** Toàn bộ các class triển khai (Implementation classes), C++ JNI bridge bindings, helper utilities trong `:core:*` đều được đánh dấu `internal`.
 - **Public API Surface:** Mỗi module chỉ công khai duy nhất Interface hợp đồng và một Factory hoặc Entry Point:
   - `:core:ai` công khai `AiEngine.Factory.create(...)`
+  - `:core:ai-litert` exposes `LiteRtBackend.create(...)`, which returns the `InferenceBackend` that `AiEngine.Factory.create(backend)` takes
   - `:core:security` công khai `SecurityShield.Factory.create(...)` và `CryptoVault.Factory.create(...)`
   - `:core:telemetry` công khai `TelemetryWatchdog.Factory.create(...)`
 - **Gradle Scoping:** Sử dụng `implementation` thay vì `api` cho mọi module con để ngăn chặn ô nhiễm classpath (Classpath pollution) sang `:app`.
@@ -293,6 +317,30 @@ interface DirectBufferWrapper : AutoCloseable {
 }
 ```
 
+#### Inference contract (v0.5)
+
+```kotlin
+package dev.antigravity.neuroshield.core.common.domain
+
+/** Hardware a model can run on. */
+enum class Accelerator { CPU, GPU }
+
+/** A model runtime supplied by an adapter module such as `:core:ai-litert`. */
+interface InferenceBackend {
+    /** Loads the model on exactly [accelerator]; fails rather than substituting another one. */
+    fun open(accelerator: Accelerator): ShieldResult<InferenceSession>
+}
+
+/** A loaded model. The implementation serializes calls; close() releases the native memory. */
+interface InferenceSession : AutoCloseable {
+    val accelerator: Accelerator
+    /** Output tensors in model order, valid until the next run(). */
+    val outputs: List<FloatBuffer>
+    /** Returns the nanoseconds spent writing the input, running the model and reading the outputs back. */
+    fun run(input: ByteBuffer): Long
+}
+```
+
 ---
 
 ### 4.2 Module `:core:ai` Public API & JNI Interface
@@ -300,56 +348,41 @@ interface DirectBufferWrapper : AutoCloseable {
 ```kotlin
 package dev.antigravity.neuroshield.core.ai.domain
 
-import dev.antigravity.neuroshield.core.common.buffer.DirectBufferWrapper
-import dev.antigravity.neuroshield.core.common.domain.ShieldResult
-import kotlinx.coroutines.flow.StateFlow
-
-enum class AcceleratorType(val nativeId: Int) {
-    CPU_NEON(0),
-    GPU_VULKAN(1),
-    NPU_NNAPI(2),
-    AUTO(3)
+/** A camera frame over direct buffers that are read in place. */
+class Frame {
+    companion object {
+        fun yuv420(y: ByteBuffer, u: ByteBuffer, v: ByteBuffer, width: Int, height: Int,
+                   yRowStride: Int, uvRowStride: Int, uvPixelStride: Int, rotationDegrees: Int = 0): Frame
+        fun rgba(pixels: ByteBuffer, width: Int, height: Int,
+                 rowStride: Int = width * 4, rotationDegrees: Int = 0): Frame
+    }
 }
 
-data class InferenceConfig(
-    val accelerator: AcceleratorType = AcceleratorType.AUTO,
-    val threadCount: Int = 2,
-    val enableFp16RelaxedComputation: Boolean = true,
-    val warmUpIterations: Int = 3
+/** Box edges as fractions of the upright frame. */
+data class BoundingBox(val left: Float, val top: Float, val right: Float, val bottom: Float)
+
+data class DetectedFace(val bounds: BoundingBox, val score: Float)
+
+data class FaceDetectionResult(
+    val faces: List<DetectedFace>,   // highest score first
+    val preprocessMs: Float,
+    val inferenceMs: Float,          // input write + run + output readback
+    val accelerator: Accelerator     // the accelerator that ran this frame
 )
 
-data class BoundingBox(
-    val left: Float,
-    val top: Float,
-    val right: Float,
-    val bottom: Float
+data class AcceleratorStatus(
+    val requested: Accelerator,
+    val active: Accelerator,         // differs from requested after a failover
+    val initMs: Float,
+    val failoverMs: Float?           // request -> CPU session ready, when requested could not load
 )
 
-data class Point2D(val x: Float, val y: Float)
-
-data class LivenessDetectionResult(
-    val isRealFace: Boolean,
-    val livenessScore: Float,
-    val faceBounds: BoundingBox?,
-    val inferenceLatencyMs: Float,
-    val acceleratorUsed: AcceleratorType
-)
-
-data class DocumentBoundaryResult(
-    val isDetected: Boolean,
-    val confidence: Float,
-    val corners: List<Point2D>, // 4 góc tứ giác
-    val inferenceLatencyMs: Float,
-    val acceleratorUsed: AcceleratorType
-)
-
-data class BenchmarkIteration(
-    val iteration: Int,
-    val latencyMs: Float
-)
+data class BenchmarkIteration(val iteration: Int, val latencyMs: Float)
 
 data class BenchmarkSuiteResult(
-    val accelerator: AcceleratorType,
+    val status: AcceleratorStatus,
+    val firstRunMs: Float,
+    val warmUpCount: Int,
     val iterationsCount: Int,
     val p50LatencyMs: Float,
     val p95LatencyMs: Float,
@@ -359,93 +392,52 @@ data class BenchmarkSuiteResult(
 )
 
 interface AiEngine {
-    val activeAccelerator: StateFlow<AcceleratorType>
+    /** The accelerator the loaded model runs on, or null while no model is loaded. */
+    val activeAccelerator: StateFlow<Accelerator?>
 
-    suspend fun initialize(config: InferenceConfig): ShieldResult<Unit>
-    suspend fun switchAccelerator(newAccelerator: AcceleratorType): ShieldResult<Unit>
-    
-    suspend fun processLiveness(
-        frameBuffer: DirectBufferWrapper,
-        width: Int,
-        height: Int,
-        pixelFormat: Int // e.g. YUV420_888 or RGBA
-    ): ShieldResult<LivenessDetectionResult>
-
-    suspend fun detectDocumentBoundary(
-        frameBuffer: DirectBufferWrapper,
-        width: Int,
-        height: Int
-    ): ShieldResult<DocumentBoundaryResult>
-
-    suspend fun runSiliconBenchmark(
-        accelerator: AcceleratorType,
-        iterations: Int = 100
-    ): ShieldResult<BenchmarkSuiteResult>
-
+    /** Loads the model on [requested]; the CPU takes over if [requested] cannot run it. */
+    suspend fun initialize(requested: Accelerator = Accelerator.CPU): ShieldResult<AcceleratorStatus>
+    suspend fun detectFaces(frame: Frame): ShieldResult<FaceDetectionResult>
+    suspend fun runSiliconBenchmark(accelerator: Accelerator, iterations: Int = 100, warmUp: Int = 10): ShieldResult<BenchmarkSuiteResult>
     fun release()
+
+    companion object Factory {
+        fun create(backend: InferenceBackend, dispatcherProvider: DispatcherProvider = DefaultDispatcherProvider()): AiEngine
+    }
+}
+```
+
+`:core:ai-litert` adds one entry point:
+
+```kotlin
+package dev.antigravity.neuroshield.core.ai.litert
+
+object LiteRtBackend {
+    const val FACE_DETECTOR_MODEL: String = "blaze_face_short_range.tflite"
+    fun create(context: Context, modelAsset: String = FACE_DETECTOR_MODEL, cpuThreads: Int = 2): InferenceBackend
 }
 ```
 
 #### Native C++ JNI Header: `neuroshield_ai_jni.h`
 ```cpp
-#pragma once
-
-#include <jni.h>
-#include <cstdint>
-
-#ifdef __cplusplus
-extern "C" {
-#endif
-
-// Mã lỗi native trả về Java
 enum NativeAiStatusCode : int32_t {
     AI_SUCCESS = 0,
     AI_ERR_NULL_BUFFER = -1,
     AI_ERR_INVALID_CAPACITY = -2,
-    AI_ERR_ACCELERATOR_INIT_FAILED = -3,
-    AI_ERR_EXECUTION_FAILURE = -4,
-    AI_ERR_MODEL_NOT_READY = -5
+    AI_ERR_INVALID_ARGUMENT = -3
 };
 
+// Samples a camera frame into the 128x128x3 float32 input tensor of the face detector: upright,
+// letterboxed, RGB in [-1, 1]. plane1 and plane2 are the U and V planes, or both null for RGBA_8888.
 JNIEXPORT jint JNICALL
-Java_dev_antigravity_neuroshield_core_ai_internal_NativeAiBridge_nativeInit(
-    JNIEnv* env,
-    jobject thiz,
-    jint accelerator_id,
-    jint num_threads,
-    jboolean enable_fp16
+Java_dev_antigravity_neuroshield_core_ai_internal_NativeAiBridge_nativePreprocess(
+    JNIEnv* env, jobject thiz,
+    jobject plane0, jobject plane1, jobject plane2,
+    jint width, jint height,
+    jint row_stride, jint chroma_row_stride, jint chroma_pixel_stride,
+    jint rotation_degrees,
+    jobject dst_tensor
 );
-
-JNIEXPORT jint JNICALL
-Java_dev_antigravity_neuroshield_core_ai_internal_NativeAiBridge_nativeExecuteLiveness(
-    JNIEnv* env,
-    jobject thiz,
-    jobject direct_buffer,
-    jint width,
-    jint height,
-    jint pixel_format,
-    jfloatArray out_scores_and_bbox // [0: liveness_score, 1: left, 2: top, 3: right, 4: bottom, 5: latency_ms]
-);
-
-JNIEXPORT jint JNICALL
-Java_dev_antigravity_neuroshield_core_ai_internal_NativeAiBridge_nativeExecuteDocBoundary(
-    JNIEnv* env,
-    jobject thiz,
-    jobject direct_buffer,
-    jint width,
-    jint height,
-    jfloatArray out_corners // [0..7: x0,y0, x1,y1, x2,y2, x3,y3, 8: confidence, 9: latency_ms]
-);
-
-JNIEXPORT jint JNICALL
-Java_dev_antigravity_neuroshield_core_ai_internal_NativeAiBridge_nativeRelease(
-    JNIEnv* env,
-    jobject thiz
-);
-
-#ifdef __cplusplus
-}
-#endif
 ```
 
 ---
@@ -716,7 +708,8 @@ int scan_proc_maps_for_threats() {
 | Tên Luồng / Dispatcher | Vai trò & Trách nhiệm | Dispatcher Cụ thể | Độ ưu tiên (OS Priority) | Giới hạn Concurrency | Các thao tác BỊ CẤM |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Main / UI Thread** | Render Jetpack Compose, collect `StateFlow` qua `collectAsStateWithLifecycle` | `Dispatchers.Main.immediate` | `THREAD_PRIORITY_URGENT_DISPLAY` | 1 | Cấm IO, cấm JNI native call, cấm Crypto, cấm Tensor allocation |
-| **Inference Dispatcher** | Điều phối model inference (LiteRT, NNAPI, Vulkan) | `Dispatchers.Default.limitedParallelism(2)` | `THREAD_PRIORITY_DEFAULT` | 2 Threads (tránh nghẽn CPU cores) | Cấm Disk IO, cấm gọi trực tiếp UI, cấm giữ khóa lock lâu |
+| **Inference Dispatcher** | Frame preprocessing, decoding and the calls into the inference backend | `Dispatchers.Default.limitedParallelism(2)` | `THREAD_PRIORITY_DEFAULT` | 2 Threads (tránh nghẽn CPU cores) | Cấm Disk IO, cấm gọi trực tiếp UI, cấm giữ khóa lock lâu |
+| **LiteRT Session Thread** | Creates, runs and closes one `CompiledModel` (`:core:ai-litert`) | Single-thread executor `litert-<accelerator>`, owned by the session | `THREAD_PRIORITY_DEFAULT` | 1 thread per loaded model | No other work. A caller blocks on it for the length of one run |
 | **Camera Ingestion** | Nhận frame YUV từ `ImageReader`, chuyển vào `DirectByteBuffer` | `HandlerThread("camera-buffer-handler")` | `THREAD_PRIORITY_DISPLAY` | 1 Thread tuần tự | Cấm tính toán AI trực tiếp trên luồng này |
 | **Security Dispatcher** | Quét `/proc/self/maps`, hash APK digest, Android Keystore StrongBox crypto | `Dispatchers.IO.limitedParallelism(1)` | `THREAD_PRIORITY_BACKGROUND` | 1 Thread tuần tự | Cấm can thiệp UI, cấm blocking inference |
 | **Telemetry Handler** | Nhận callback `OnFrameMetricsAvailableListener`, tính Frame Drop | `HandlerThread("telemetry-metrics-handler")` | `THREAD_PRIORITY_BACKGROUND` | 1 Thread nền | Cấm cấp phát bộ nhớ lớn (tránh gây GC spike) |
@@ -786,6 +779,7 @@ Dự án được phân rã thành **4 Phase** tuần tự với các nhiệm v�
 - [x] **Task 2.7:** Viết Unit & Mock Tests cho `SecurityShield` và `CryptoVault`.
 
 ### Phase 3: On-Device AI Engine & Zero-Copy Hardware Acceleration
+> Superseded in v0.5 (section 0): tasks 3.3, 3.4 and 3.7 describe kernels and accelerators that were never real.
 - [x] **Task 3.1:** Xây dựng `neuroshield_ai_jni.cpp` với các hàm trích xuất địa chỉ bộ nhớ trực tiếp (`GetDirectBufferAddress`) và kiểm tra căn chỉnh 64-byte lề SIMD.
 - [x] **Task 3.2:** Triển khai lõi toán tử SIMD ARM NEON xử lý chuyển đổi định dạng và chuẩn hóa ma trận tensor trong C++.
 - [x] **Task 3.3:** Xây dựng bộ định tuyến phần cứng `AcceleratorRouter` hỗ trợ chuyển đổi động giữa `CPU_NEON`, `GPU_VULKAN` và `NPU_NNAPI`.

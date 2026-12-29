@@ -7,13 +7,14 @@
 
 ## 1. Project Vision & Core Commandments
 
-**NeuroShield Core** (`NEUROSHIELD-CORE-V1`) is a source-available, zero-dependency Native Mobile Infrastructure SDK (`libneuroshield.aar`) and interactive Benchmark Studio application (`:app`). It unifies **Edge AI Inference**, **Mobile Security**, and **Runtime Telemetry**.
+**NeuroShield Core** (`NEUROSHIELD-CORE-V1`) is a source-available Native Mobile Infrastructure SDK with zero-dependency core modules and opt-in runtime adapters, plus an interactive Benchmark Studio application (`:app`). It unifies **Edge AI Inference**, **Mobile Security**, and **Runtime Telemetry**.
 
 ### ⚠️ Strict Architectural Commandments:
 
 1. **Zero-Copy Memory Semantics (NFR-01):**
    - **Never** perform intermediate memory copies or conversions (e.g., Bitmap/ByteArray re-allocation) between Android Camera YUV frames, the JVM, and C++ native tensors.
    - Always map frames through `DirectByteBuffer` (`GetDirectBufferAddress`) utilizing 64-byte SIMD-aligned boundaries.
+   - One copy is accepted, at the LiteRT boundary: `TensorBuffer.write(ByteBuffer)` copies the 128x128x3 float32 model input (196,608 bytes), because LiteRT's Kotlin API cannot wrap caller memory. Camera planes are still read in place.
 2. **Hardware Root of Trust (NFR-02):**
    - Cryptographic keys and biometric auth tokens must reside strictly in the Android Hardware Security Module (**StrongBox Keymaster**) with automated, graceful fallback to standard **TEE** on non-HSM devices.
    - Software-fallback cryptography in user RAM is prohibited for master secrets.
@@ -23,11 +24,14 @@
 4. **Deterministic Thread Isolation (NFR-04):**
    - **Never** execute AI inference, native memory scans, file I/O, or telemetry aggregation on the Android Main UI Thread (`Dispatchers.Main`).
    - Strictly route tasks: UI on Main, Inference on `Dispatchers.Default` / C++ thread pools, Security/IO on `Dispatchers.IO`, Telemetry on dedicated background `HandlerThread`.
-5. **Zero Transitive Dependency Footprint (NFR-03):**
-   - The Core SDK uncompressed AAR size must remain $\le 1.8\text{ MB}$.
-   - Third-party libraries outside the locked catalog in [gradle/libs.versions.toml](gradle/libs.versions.toml) are strictly prohibited.
+   - A LiteRT session owns one dedicated thread, because LiteRT expects a model to be created, run and closed on the same thread.
+5. **Zero-Dependency Core, Opt-In Adapters (NFR-03):**
+   - The four core modules (`:core:common`, `:core:ai`, `:core:security`, `:core:telemetry`) together must remain $\le 1.8\text{ MB}$ uncompressed and bring in no third-party runtime. `./gradlew verifyAarSizes` enforces this.
+   - A model runtime lives in an adapter module that an app opts into: `:core:ai-litert` for LiteRT, `:core:genai` planned. Adapters are exempt from the size budget; the same task measures them and the README publishes the numbers.
+   - Every dependency, core or adapter, is pinned in [gradle/libs.versions.toml](gradle/libs.versions.toml). Libraries outside the catalog are prohibited.
 6. **Strict Multi-Module Boundary & Encapsulation:**
    - Core submodules (`:core:ai`, `:core:security`, `:core:telemetry`) must **never** depend on each other. All shared contracts flow through `:core:common`.
+   - Adapter modules depend on `:core:common` and their runtime only. Core modules never depend on an adapter; the inference contract (`InferenceBackend`) lives in `:core:common`.
    - All internal implementation classes and native JNI bindings must use `internal` visibility. Public API surface is restricted strictly to module interfaces and companion factories (`Factory.create(...)`).
 
 ---
@@ -55,7 +59,7 @@ All agents designing, generating, or modifying UI components in `:app` (Jetpack 
   - Background: Deep carbon/obsidian (`#0D1117`, `#161B22`).
   - Surfaces: `#21262D`, outline `#30363D`.
   - Integrity Status: Emerald green (`#2EA043`) for Clean Integrity, Crimson (`#DA3633`) for Frida/Root Tamper Alert.
-  - Silicon Accelerator Accents: Electric Cyan (`#388BFD`) for NPU/NNAPI, Amber Gold (`#D29922`) for GPU Vulkan, Slate Gray (`#8B949E`) for CPU Fallback.
+  - Accelerator Accents: Amber Gold (`#D29922`) for GPU, Slate Gray (`#8B949E`) for CPU. Electric Cyan (`#388BFD`) is the primary action accent and stays reserved for an NPU path that is not implemented.
 - **Typography & Ergonomics:**
   - Tabular Telemetry: `JetBrains Mono` for real-time frame times (ms), P95/P99 latency, FPS, and memory addresses.
   - Interface Labels: `Inter` / System Sans for HUD descriptions and benchmark labels.
@@ -85,21 +89,22 @@ All agents designing, generating, or modifying UI components in `:app` (Jetpack 
 
 ---
 
-## 4. Hardware Silicon Routing & Capability Matrix
+## 4. Accelerators & Memory Lifecycle
 
-The On-Device AI Engine dynamically coordinates heterogeneous mobile silicon:
+`:core:ai` asks an `InferenceBackend` to load the model on one accelerator. The accelerator shown in the UI and in reports is the one the loaded session runs on, never the one that was requested.
 
-| Accelerator Provider | Target Silicon | Best For | Fallback Priority & Behavior |
-| :--- | :--- | :--- | :--- |
-| **`NPU_NNAPI`** | Dedicated Neural Processing Unit (NPU) / DSP | Ultra-low latency, energy-efficient sustained inference ($\ge 60\text{ FPS}$). | Primary accelerator. If initialization returns non-zero status, fallback to `GPU_VULKAN` or `CPU_NEON` within 50ms. |
-| **`GPU_VULKAN`** | Mobile Adreno / Mali GPU (Compute Shaders) | High-throughput parallel vision processing when NPU is occupied or unexposed. | Secondary accelerator. Auto-fallback to `CPU_NEON` if Vulkan context creation fails. |
-| **`CPU_NEON`** | ARM Cortex CPU (NEON SIMD + XNNPACK) | Universal baseline compatibility across 100% of ARM64 devices. | Deterministic safe fallback. Never drops frames or crashes the app. |
+| Accelerator | Runtime (`:core:ai-litert`, LiteRT 2.5.0) | Behavior |
+| :--- | :--- | :--- |
+| **`CPU`** | XNNPACK | Default. Works on every supported ABI. |
+| **`GPU`** | LiteRT GPU accelerator (OpenCL, OpenGL fallback) | Loaded with GPU as the only accelerator, so LiteRT cannot silently run the model on the CPU. If loading fails or part of the graph would run on the CPU, `AcceleratorRouter` loads the CPU instead and records how long the failover took. |
 
-### Zero-Copy Memory Lifecycle:
+Not implemented: NNAPI (LiteRT 2.x has no NNAPI delegate) and the vendor NPU runtimes. Do not describe either as supported. Failover time is a measured value in `AcceleratorStatus.failoverMs`; no latency target is asserted.
+
+### Memory Lifecycle:
 ```
-Camera Frame (YUV_420_888) ──► DirectByteBuffer (JVM) ──► GetDirectBufferAddress (JNI) ──► SIMD NEON Tensor ──► Output BoundingBox
-                                                                                                  │
-                                                                                 explicit_bzero (Zeroize)
+Camera planes (YUV_420_888, direct buffers) ──► GetDirectBufferAddress (JNI, read in place) ──► NEON sampling into the
+64-byte aligned input tensor (128x128x3 float32) ──► TensorBuffer.write (the one copy) ──► LiteRT ──► outputs read into
+preallocated direct buffers ──► BlazeFace decode + NMS ──► face boxes. The input tensor is zeroed after every frame.
 ```
 
 ---
@@ -113,9 +118,11 @@ neuroshield_core/
 ├── core/
 │   ├── common/                                # Zero-dependency contracts & dispatchers
 │   │   └── src/main/kotlin/...                # ShieldResult<T>, ShieldError, DirectBufferWrapper
-│   ├── ai/                                    # AI Inference Engine & Hardware Router
-│   │   ├── src/main/cpp/                      # C++20 JNI, NEON SIMD, LiteRT / NNAPI bridge
-│   │   └── src/main/kotlin/...                # AiEngine, AcceleratorRouter, Models
+│   ├── ai/                                    # Face detection pipeline (no model runtime)
+│   │   ├── src/main/cpp/                      # C++20 JNI, NEON frame preprocessing
+│   │   └── src/main/kotlin/...                # AiEngine, AcceleratorRouter, BlazeFace decoder
+│   ├── ai-litert/                             # Opt-in adapter: LiteRT runtime and the BlazeFace model
+│   │   └── src/main/kotlin/...                # LiteRtBackend (InferenceBackend over CompiledModel)
 │   ├── security/                              # Anti-Tamper Shield & Keystore Vault
 │   │   ├── src/main/cpp/                      # POSIX /proc scanner, explicit_bzero zeroization
 │   │   └── src/main/kotlin/...                # SecurityShield, CryptoVault, Biometrics
@@ -158,10 +165,11 @@ neuroshield_core/
 Before signing off on any code change or milestone, execute the verification suite:
 
 ```powershell
-./gradlew testDebugUnitTest assembleDebug
+./gradlew test lint assembleDebug verifyAarSizes
 ```
 
 - **Zero-Tolerance Quality Gate:** Gradle compilation and unit tests must pass with **0 errors and 0 warnings**.
+- **Device Gate:** `./gradlew :core:ai:connectedDebugAndroidTest :app:connectedDebugAndroidTest` on a device or emulator. Latency numbers are published only from real devices; an emulator run is a functional check.
 - **Memory Safety Gate:** Zero native memory leaks across 1,000 consecutive inference cycles.
 - **Binary Footprint Gate:** Total uncompressed core AAR contribution must remain $\le 1.8\text{ MB}$.
 
@@ -184,7 +192,7 @@ Before signing off on any code change or milestone, execute the verification sui
 > ⚠️ **STRICT ENFORCEMENT:** Never execute `git commit` or `git push` without verifying all 4 gates in order:
 
 1. **Step 1: Quality Gate (Static Analysis & Unit Tests 100%)**
-   - Run `./gradlew testDebugUnitTest assembleDebug`. Must pass with 100% test success and zero errors.
+   - Run `./gradlew test lint assembleDebug verifyAarSizes`. Must pass with 100% test success and zero errors.
 2. **Step 2: Ponytail Review & Audit Gate (`/ponytail-review` & `/ponytail-audit`)**
    - Verify minimal diff (YAGNI, no speculative code).
    - Ensure all edge cases and error branches have corresponding unit tests.
