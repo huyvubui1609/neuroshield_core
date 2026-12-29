@@ -93,6 +93,15 @@ sealed class ShieldError(
         data class ListenerAttachmentFailed(override val message: String) : TelemetryError(message)
     }
 
+    // --- Generative AI Errors ---
+    sealed class GenAiError(message: String, cause: Throwable? = null) : ShieldError(message, cause) {
+        /** The model backend answered with an error, or could not be reached. [statusCode] is 0 without an HTTP status. */
+        data class ModelRequestFailed(val statusCode: Int, override val message: String, override val cause: Throwable? = null) :
+            GenAiError(message, cause)
+
+        data class ModelUnavailable(override val message: String) : GenAiError(message)
+    }
+
     // --- General System Errors ---
     data class UnknownSystemError(override val message: String, override val cause: Throwable? = null) :
         ShieldError(message, cause)

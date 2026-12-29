@@ -10,6 +10,7 @@ jankStats = "1.0.0-alpha03"
 securityCrypto = "1.1.0-alpha06"
 litert = "2.5.0"
 guava = "33.7.2-android"
+orgJson = "20261213"
 androidxTestRunner = "1.7.0"
 androidxTestExtJunit = "1.3.0"
 
@@ -31,6 +32,8 @@ kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-cor
 litert = { group = "com.google.ai.edge.litert", name = "litert", version.ref = "litert" }
 litert-gpu = { group = "com.google.ai.edge.litert", name = "litert-gpu", version.ref = "litert" }
 guava = { group = "com.google.guava", name = "guava", version.ref = "guava" }
+# Unit tests only: the JVM needs a real org.json, which Android itself provides at run time.
+org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestExtJunit" }
 
