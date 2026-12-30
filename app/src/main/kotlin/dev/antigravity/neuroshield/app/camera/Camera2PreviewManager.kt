@@ -283,6 +283,8 @@ class Camera2PreviewManager(
                 addTarget(readerSurface)
             }
 
+            // The replacement, createCaptureSession(SessionConfiguration), needs API 28; minSdk is 26.
+            @Suppress("DEPRECATION")
             camera.createCaptureSession(
                 listOf(previewSurface, readerSurface),
                 object : CameraCaptureSession.StateCallback() {
