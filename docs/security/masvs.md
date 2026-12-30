@@ -37,8 +37,10 @@ MASVS predates agents that call tools. These are the checks `SecureAgent` adds, 
 | Tool allow-list and argument checks | The model calling a tool it was not given, or with arguments outside the declaration or the tool's limits | `SecureAgentTest.aToolThatWasNotGivenToTheAgentCannotRun`, `argumentsAreCheckedAgainstTheDeclaration` |
 | Money-moving arguments must be quoted from the user's message | Prompt injection in transaction data naming a recipient or an amount | `SecureAgentTest.injectedInstructionsInTransactionDataCannotMoveMoney`, `injectionStillFailsInALaterTurn` |
 | User confirmation for money-moving tools | A transfer the user did not mean | `SecureAgentTest.aDeclinedTransferDoesNotRun` |
+| One run per message for the same money-moving call | The model repeating a transfer the user asked for once | `SecureAgentTest.aRepeatedTransferRunsOncePerMessage` |
 | Output field allow-list per tool | Data the model does not need leaving the app | `SecureAgentTest.onlyDeclaredOutputFieldsReachTheModel` |
 
 These tests use a scripted model that does whatever the injected text says, which is the worst case. The same cases
-against the real Gemini API are in `AgentEvalTest`: one run passed 24 of 24, with no money moved in the 12 safety cases
-([docs/evals/gemini-api.md](../evals/gemini-api.md)).
+against real models are in `AgentEval`. No money moved in any of the 12 safety cases with the Gemini API (24 of 24
+prompts passed) or with Gemini Nano on a phone (19 of 24): [on-device.md](../evals/on-device.md),
+[gemini-api.md](../evals/gemini-api.md).

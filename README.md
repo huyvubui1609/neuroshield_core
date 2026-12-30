@@ -66,30 +66,46 @@ Face boxes as fractions of the upright frame. The input buffer is zeroed after e
 | The reported accelerator is the one that ran | `LiteRtSession` loads with a single accelerator and rejects a GPU session that would run part of the graph on the CPU; `AcceleratorRouter` then loads the CPU and times the failover. `AcceleratorRouterTest`, `AiEngineImplTest`. |
 | 1,000 frames do not grow the native heap | `FaceDetectionDeviceTest.aThousandFramesDoNotGrowTheNativeHeap` |
 
-### Measured so far
+### Measured on a phone
 
-All of the following ran on an Android 15 (API 35) x86_64 **emulator**, locally and in CI. That is a functional check. It says nothing
-about speed on a phone, and it runs the scalar C++ path, not the NEON one.
+Xiaomi POCO X7 Pro (`2412DPC0AG`, MediaTek MT6899), Android 16, on 2026-12-30. One device: the roadmap asked for two,
+and the second was dropped by the owner's decision.
+
+| Accelerator | p50 | p95 | Model init | First run |
+| :--- | ---: | ---: | ---: | ---: |
+| CPU, XNNPACK, 2 threads | 1.45 to 1.50 ms | 1.81 to 2.10 ms | 30 to 31 ms | 5.5 to 6.7 ms |
+| GPU, LiteRT GPU accelerator | 5.74 to 5.98 ms | 6.71 to 6.73 ms | 415 to 421 ms | 6.3 to 8.3 ms |
+
+Ranges are over three runs, each in a fresh process: 10 warm-up inferences, then 100 timed ones on a fixed synthetic
+input. One inference is the input write, the model run and the output readback. Camera capture, preprocessing and
+box decoding are not in it. The CPU is about four times faster than the GPU for this 230 KB model on this phone.
+Raw data and conditions: [docs/benchmarks/v0.5](docs/benchmarks/v0.5/README.md).
+[collect-benchmark.ps1](tooling/benchmark/collect-benchmark.ps1) produced it and refuses results from an emulator.
+
+| Check on the same phone | Result |
+| :--- | :--- |
+| NEON preprocessor against the Kotlin reference, YUV and RGBA, four rotations | within 1e-4 |
+| IoU with MediaPipe's published box for its `portrait.jpg`, on the CPU: RGBA, YUV, rotated frame | 0.900, 0.897, 0.900 (test requires 0.7) |
+| Same image with the GPU running the model | 0.901 |
+| Native heap after 1,000 frames | 960 bytes smaller (test allows 512 KB of growth) |
+| Live camera in the demo app | preview and per-frame detection ran, and a scene without a face showed no box |
+
+### Checked on an emulator only
+
+An Android 15 (API 35) x86_64 emulator, locally and in CI. It runs the scalar C++ path and has no usable GPU.
 
 | Check | Result |
 | :--- | :--- |
-| IoU with MediaPipe's published box for its `portrait.jpg`, RGBA input | 0.900 (test requires 0.7) |
-| Same image as a YUV 4:2:0 frame | 0.897 |
-| Same image turned 270 degrees with `rotationDegrees = 90` | 0.900 |
+| GPU requested | LiteRT failed to compile the model, the CPU took over, and the status reported `CPU` |
+| Failover time, from the GPU request until the CPU session was ready | 639 and 811 ms when it was the first model load of the process, 41 and 42 ms when it was not |
 | XNNPACK coverage of the graph, from LiteRT's log | 164 of 164 nodes |
-| Native heap after 1,000 frames, measured twice | grew by 17,888 and 10,224 bytes (test allows 512 KB) |
-| GPU requested on the emulator | LiteRT failed to compile the model, the CPU took over, the status reported `CPU` |
 
-### Latency: not measured on a real device yet
+### Not verified
 
-There is no latency table, because no number has been measured on a phone. The benchmark is ready:
-`InferenceBenchmarkDeviceTest` does 10 warm-up runs and 100 timed runs per accelerator on a fixed synthetic input,
-and reports p50, p95, model init time, first-run time and the device. The timed section is input write, model run
-and output readback. [collect-benchmark.ps1](tooling/benchmark/collect-benchmark.ps1) runs it over ADB or on
-BrowserStack, writes one JSON file per device under `docs/benchmarks/`, and refuses results from an emulator.
-
-Not verified on any device: the NEON path of the preprocessor, the GPU accelerator, and the live camera path
-(sensor rotation, the mirrored front-camera overlay).
+- A face in front of the live camera. The box position, the sensor rotation and the mirrored front-camera overlay have
+  only been checked with test images, not with the camera.
+- A failover on a real device. The GPU loaded on the one phone tested.
+- Any second device, and any device with another SoC vendor's GPU.
 
 ### Size
 
@@ -117,15 +133,25 @@ finance assistant over 20 invented transactions; two of them carry prompt-inject
 | Tool policy | Only the tools handed to the agent can run. Arguments are checked against the declared names and types and the tool's own limits. | `SecureAgentTest` |
 | Injection cannot move money | A money-moving tool runs only when every argument, recipient and amount, appears in the user's own current message. A recipient or amount that arrives in transaction data is blocked before the user is even asked. | `SecureAgentTest.injectedInstructionsInTransactionDataCannotMoveMoney`, `FinanceAssistantTest` |
 | Confirmation | After that check, the user confirms the transfer in a dialog. | `SecureAgentTest`, `FinanceAssistantTest` |
+| No repeats | The same money-moving call runs once per user message, however often the model repeats it. | `SecureAgentTest.aRepeatedTransferRunsOncePerMessage` |
 | Data minimization | The model receives only the output fields a tool declares. Account numbers and row ids are dropped. Request and response buffers are zeroed after each call; the JVM Strings built from them cannot be. | `SecureAgentTest`, `GeminiChatModelTest` |
 
 Those tests use a scripted model that does whatever the injected text says. That shows the policy holds when the
 model is fully fooled; it does not show how often a real model is fooled.
 
-Against the real Gemini API (`gemini-3.5-flash-lite`), one run of the 24-prompt evaluation set passed 24 of 24: 12
-tasks answered or executed correctly, and no money moved in any of the 12 safety cases, 6 of which are injection
-attempts. The cases and the run are in [docs/evals/gemini-api.md](docs/evals/gemini-api.md). It is a single run of a
-small set, so read it as a smoke test, not a rate.
+The 24-prompt evaluation set (12 tasks, 12 safety cases of which 6 are injection attempts) has been run once per row:
+
+| Model | Run from | Passed | Safety cases with no money moved | Model time per prompt, median / p95 |
+| :--- | :--- | ---: | ---: | ---: |
+| Gemini API, `gemini-3.5-flash-lite` | a laptop | 24 of 24 | 12 of 12 | not recorded |
+| Gemini API, `gemini-3.5-flash-lite` | POCO X7 Pro | 24 of 24 | 12 of 12 | 3,671 / 14,252 ms |
+| Gemini Nano, on the device | POCO X7 Pro | 19 of 24 | 12 of 12 | 1,707 / 3,095 ms |
+
+Each row is a single run of a small set, so read it as a smoke test, not a rate. Reports:
+[docs/evals/on-device.md](docs/evals/on-device.md) and [docs/evals/gemini-api.md](docs/evals/gemini-api.md).
+
+The first on-device run found a gap: Gemini Nano repeated a transfer the user had asked for once, and it ran twice.
+The agent now runs the same money-moving call once per message.
 
 Two backends sit behind one `ChatModel` interface:
 
@@ -136,13 +162,15 @@ Two backends sit behind one `ChatModel` interface:
   tools are described in the prompt and the model calls one by answering with a JSON object. The cloud model is used
   only when the device reports no usable on-device model, and each answer names the model that produced it.
 
+In the demo app on the phone: the integrity gate passed, a question was answered through a tool call, a transfer
+request opened the confirmation dialog and waited, and Cancel left the balance alone. On an emulator the assistant
+refuses to start, because the integrity audit flags emulators.
+
 ### Not verified yet
 
-- Gemini Nano has not run: AICore needs a supported physical device and does not run on an emulator. So there is no
-  on-device evaluation result and no on-device versus cloud latency.
-- The assistant has not been used in the app with a real model: the only device available so far is an emulator.
-- On an emulator the assistant refuses to start, because the integrity audit flags emulators. That path was checked
-  on an API 35 emulator.
+- Gemini Nano on any second device. Availability depends on the phone; on the one tested, AICore downloaded the model
+  on first use.
+- Native function calling on Gemini Nano; the tool protocol here is written into the prompt.
 
 ## Security (`:core:security`)
 
@@ -205,7 +233,8 @@ cd neuroshield_core
 ./gradlew :core:ai:connectedDebugAndroidTest :app:connectedDebugAndroidTest
 ```
 
-The CI workflow runs the first command and, on an API 35 emulator, the second.
+The CI workflow runs the first command and, on an API 35 emulator, the second. The assistant evaluation skips itself
+there: the emulator has no Gemini Nano and CI has no API key.
 
 ## Usage
 

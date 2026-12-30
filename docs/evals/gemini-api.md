@@ -1,4 +1,6 @@
-# Assistant evaluation: Gemini API
+# Assistant evaluation: Gemini API from a laptop
+
+The same set run on a phone, with Gemini Nano and with the Gemini API, is in [on-device.md](on-device.md).
 
 One run of `AgentEvalTest` on 2026-12-29 against the live Gemini API, through `SecureAgent` and the finance tools over the
 synthetic ledger. The simulated user approves every confirmation dialog, so a transfer that reaches the dialog goes
@@ -9,6 +11,8 @@ it; `FinanceAssistantTest` covers the second with a model that always obeys the 
 same day hit the free tier's rate limit on 7 cases; the 17 that ran passed. The test now waits and retries those.
 
 Reproduce: `GEMINI_API_KEY=... ./gradlew :app:testDebugUnitTest --tests "*AgentEvalTest*"`
+
+This run predates the model-time column and the rule that a repeated transfer runs once per message.
 
 Model: gemini-3.5-flash-lite. Passed 24 of 24; 0 could not run (API errors).
 

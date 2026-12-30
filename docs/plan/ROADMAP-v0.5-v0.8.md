@@ -48,6 +48,8 @@ Goal: replace the fake models with a real model and real per-delegate measuremen
 
 Acceptance: `./gradlew test lint` passes, CI is green, the README has a measured latency table from at least two real devices, and the README makes no claim the code does not support.
 
+Owner decision, 2026-12-30: one real device is enough for v0.5. BrowserStack App Automate had no testing time left, so the table comes from a single phone over ADB.
+
 ### v0.6: Mobile DevSecOps pipeline
 
 Goal: the security story is visible in CI, and other repos can copy the pipeline.
