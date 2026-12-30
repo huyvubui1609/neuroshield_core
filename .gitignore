@@ -65,3 +65,6 @@ benchmark_artifacts/
 !app/src/main/res/**/*.png
 !app/src/main/ic_launcher-playstore.png
 
+
+# Kotlin Gradle plugin session data
+.kotlin/
