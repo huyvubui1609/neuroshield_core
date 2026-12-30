@@ -1,0 +1,7 @@
+# gitleaks configuration: the default rules, minus one generated directory.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "graphify's cache maps file paths to SHA-256 content hashes. A path that ends in 'api.md' followed by its hash looks like an API key to the generic rule."
+paths = ['''^graphify-out/cache/''']

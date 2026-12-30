@@ -38,6 +38,10 @@ Two throwaway pull requests, closed without merging:
 
 The MobSF gate has not been shown failing in CI. Its comparison logic was exercised locally on hand-written reports.
 
+One false positive so far: graphify's cache maps file paths to content hashes, and `gemini-api.md` next to its
+SHA-256 matched the generic API key rule. [`.gitleaks.toml`](../../.gitleaks.toml) keeps the default rules and
+allowlists `graphify-out/cache/` only; a planted key elsewhere still fails the scan.
+
 gitleaks scans every branch it can see, so a branch with a planted secret fails the `secrets` job of other branches
 until it is deleted. Both demo branches were deleted after the pull requests were closed.
 
