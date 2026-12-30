@@ -1,18 +1,18 @@
 # Graph Report - neuroshield_core  (2026-12-30)
 
 ## Corpus Check
-- 99 files · ~56,605 words
+- 99 files · ~56,663 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 32 file(s) not represented in the graph (top: .pro 11, .xml 11, (none) 3)
-- WARNING: 32 of 151 files seen (21%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
+- Unclassified: 33 file(s) not represented in the graph (top: .pro 11, .xml 11, (none) 3)
+- WARNING: 33 of 152 files seen (22%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
-- 1288 nodes · 3073 edges · 67 communities (42 shown, 25 thin omitted)
+- 1288 nodes · 3074 edges · 68 communities (42 shown, 26 thin omitted)
 - Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 214 edges (avg confidence: 0.88)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `8acd86bb`
+- Built from commit: `05dd01b6`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -71,35 +71,36 @@
 - mobsf_gate.py
 - collect-benchmark.ps1
 - Java_dev_antigravity_neuroshield_core_ai_internal_NativeAiBridge_nativePreprocess
+- 4. Functional Requirements (FR)
 
 ## God Nodes (most connected - your core abstractions)
 1. `ShieldResult` - 76 edges
 2. `Accelerator` - 40 edges
 3. `Frame` - 34 edges
-4. `BenchmarkPlaygroundViewModel` - 31 edges
-5. `DefaultDispatcherProvider` - 31 edges
+4. `DefaultDispatcherProvider` - 31 edges
+5. `BenchmarkPlaygroundViewModel` - 31 edges
 6. `DispatcherProvider` - 29 edges
 7. `Camera2PreviewManager` - 26 edges
-8. `FaceDetectionDeviceTest` - 24 edges
-9. `SecureAgent` - 24 edges
-10. `TelemetryWatchdogImpl` - 24 edges
+8. `TelemetryWatchdogImpl` - 24 edges
+9. `FaceDetectionDeviceTest` - 24 edges
+10. `SecureAgent` - 24 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Current state, audited 2026-12-28` --references--> `AcceleratorRouter`  [INFERRED]
   docs/plan/ROADMAP-v0.5-v0.8.md → core/ai/src/main/kotlin/dev/antigravity/neuroshield/core/ai/internal/AcceleratorRouter.kt
 - `v0.5: real on-device inference (start here)` --references--> `AcceleratorRouter`  [INFERRED]
   docs/plan/ROADMAP-v0.5-v0.8.md → core/ai/src/main/kotlin/dev/antigravity/neuroshield/core/ai/internal/AcceleratorRouter.kt
-- `Same device, same day: correctness` --references--> `FaceDetectionDeviceTest`  [INFERRED]
-  docs/benchmarks/v0.5/README.md → app/src/androidTest/kotlin/dev/antigravity/neuroshield/app/FaceDetectionDeviceTest.kt
-- `Checked against MediaPipe` --references--> `FaceDetectionDeviceTest`  [INFERRED]
-  docs/models.md → app/src/androidTest/kotlin/dev/antigravity/neuroshield/app/FaceDetectionDeviceTest.kt
-- `Face detection` --references--> `FaceDetectionDeviceTest`  [INFERRED]
-  README.md → app/src/androidTest/kotlin/dev/antigravity/neuroshield/app/FaceDetectionDeviceTest.kt
+- `What this is` --references--> `ShieldResult`  [INFERRED]
+  README.md → core/common/src/main/kotlin/dev/antigravity/neuroshield/core/common/domain/ShieldResult.kt
+- `What this is` --references--> `SecureAgent`  [INFERRED]
+  README.md → core/genai/src/main/kotlin/dev/antigravity/neuroshield/core/genai/SecureAgent.kt
+- `Face detection` --references--> `Camera2PreviewManager`  [INFERRED]
+  README.md → app/src/main/kotlin/dev/antigravity/neuroshield/app/camera/Camera2PreviewManager.kt
 
 ## Import Cycles
 - None detected.
 
-## Communities (67 total, 25 thin omitted)
+## Communities (68 total, 26 thin omitted)
 
 ### Community 0 - "ShieldResult"
 Cohesion: 0.08
@@ -157,10 +158,6 @@ Nodes (4): Camera2PreviewManager, SurfaceTextureListener, StateCallback, StateCa
 Cohesion: 0.33
 Nodes (9): BenchmarkPlaygroundScreen(), CameraViewportSurface(), HudActionBar(), HudHeader(), MetricCell(), SiliconSelectorRow(), StrongBoxFallbackBanner(), TamperAlertBanner() (+1 more)
 
-### Community 18 - "AiEngineImplTest"
-Cohesion: 0.16
-Nodes (7): AcceleratorRouterTest, AiEngineImplTest, Checked on an emulator only, Face detection, Measured on a phone, Not verified, Size
-
 ### Community 21 - "neuroshield_ai_jni.cpp"
 Cohesion: 0.29
 Nodes (8): build_axis(), normalize(), normalize_q(), preprocess(), rgb_row_to_tensor(), secure_zero_memory(), widen(), yuv_row_to_tensor()
@@ -170,8 +167,8 @@ Cohesion: 0.40
 Nodes (4): 1. Knowledge & Design System Tokens (`/ui-ux-pro-max`), 2. Anti-Slop Layout Craftsmanship 0 → 1 (`/hallmark`), 3. Direction, Hardening & Quality Gates 1 → N (`/impeccable`), UI/UX Strategy for :app Benchmark Playground
 
 ### Community 25 - "FaceDetectionDeviceTest.kt"
-Cohesion: 0.08
-Nodes (11): FaceDetectionDeviceTest, ModelAssetTest, BoundingBox, DetectedFace, BlazeFaceDecoder, blaze_face_short_range.tflite, Checked against MediaPipe, Limits, from the model card (+3 more)
+Cohesion: 0.07
+Nodes (17): FaceDetectionDeviceTest, ModelAssetTest, BoundingBox, DetectedFace, BlazeFaceDecoder, AcceleratorRouterTest, blaze_face_short_range.tflite, Checked against MediaPipe (+9 more)
 
 ### Community 26 - "BenchmarkPlaygroundViewModel.kt"
 Cohesion: 0.16
@@ -226,12 +223,12 @@ Cohesion: 0.18
 Nodes (3): LiteRtBackend, LiteRtBackendImpl, LiteRtSession
 
 ### Community 47 - "README.md"
-Cohesion: 0.17
+Cohesion: 0.18
 Nodes (8): Build and verify, Documents, License, Not implemented, Security (`:core:security`), Security pipeline, Usage, Third-Party Notices
 
 ### Community 48 - "Business Requirements Document (BRD) & Technical Specification"
-Cohesion: 0.11
-Nodes (18): 1.1 The Industry & Community Problem, 1.2 The NeuroShield Vision, 1. Executive Summary & Problem Statement, 2. Target Beneficiaries & Value Proposition, 3. Technology Stack & Architectural Standards, 4.1 Subsystem 1: On-Device AI Engine & Accelerator Router, 4.2 Subsystem 2: Hardened Mobile Anti-Tamper & Cryptography Shield, 4.3 Subsystem 3: Core Telemetry & Performance Watchdog (+10 more)
+Cohesion: 0.14
+Nodes (14): 1.1 The Industry & Community Problem, 1.2 The NeuroShield Vision, 1. Executive Summary & Problem Statement, 2. Target Beneficiaries & Value Proposition, 3. Technology Stack & Architectural Standards, 5. Non-Functional Requirements (NFR), 6.1 Multi-Module Project Structure, 6.2 Data Flow & Execution Sequence (+6 more)
 
 ### Community 49 - "DispatcherProvider"
 Cohesion: 0.18
@@ -269,25 +266,29 @@ Nodes (10): FrameView, chroma_pixel_stride, chroma_row_stride, height, plane0, p
 Cohesion: 0.47
 Nodes (3): Invoke-Api(), Invoke-Curl(), Send-Apk()
 
+### Community 67 - "4. Functional Requirements (FR)"
+Cohesion: 0.50
+Nodes (4): 4.1 Subsystem 1: On-Device AI Engine & Accelerator Router, 4.2 Subsystem 2: Hardened Mobile Anti-Tamper & Cryptography Shield, 4.3 Subsystem 3: Core Telemetry & Performance Watchdog, 4. Functional Requirements (FR)
+
 ## Knowledge Gaps
-- **54 isolated node(s):** `plane0`, `plane1`, `plane2`, `width`, `height` (+49 more)
+- **54 isolated node(s):** `AcceleratorUnavailable`, `InferenceExecutionFailed`, `InvalidBufferFormat`, `ModelLoadFailed`, `ModelRequestFailed` (+49 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 315 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **25 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **26 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `ShieldResult` connect `ShieldResult` to `ShieldResult`, `AiEngine`, `SecurityShieldImpl`, `SecureAgent`, `DirectBufferWrapperImpl`, `TelemetryWatchdogImpl`, `BenchmarkPlaygroundViewModelUnitTest.kt`, `TelemetryWatchdog`, `AiEngineImpl.kt`, `FaceDetectionDeviceTest.kt`, `BenchmarkPlaygroundViewModel.kt`, `Turn`, `FinanceAssistantTest`, `Accelerator`, `GeminiChatModel.kt`, `LiteRtBackend.kt`, `DispatcherProvider`, `OnDeviceChatModel.kt`, `OnDeviceChatModelTest`, `AssistantViewModel.kt`, `InferenceBenchmarkDeviceTest.kt`?**
-  _High betweenness centrality (0.158) - this node is a cross-community bridge._
+  _High betweenness centrality (0.176) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `ShieldResult` (e.g. with `What this is` and `Phase 1: Foundation, Build Architecture & Native Toolchain Setup`) actually correct?**
   _`ShieldResult` has 2 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `plane0`, `plane1`, `plane2` to the rest of the system?**
+- **What connects `AcceleratorUnavailable`, `InferenceExecutionFailed`, `InvalidBufferFormat` to the rest of the system?**
   _54 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `ShieldResult` be split into smaller, more focused modules?**
   _Cohesion score 0.07740112994350283 - nodes in this community are weakly interconnected._
 - **Why does `Frame` connect `Frame` to `AiEngine`, `BenchmarkReportExporter.kt`, `BenchmarkPlaygroundViewModel`, `SecureAgent`, `HudComponents.kt`, `BenchmarkPlaygroundViewModelUnitTest.kt`, `Camera2PreviewManager.kt`, `AiEngineImpl.kt`, `FaceDetectionDeviceTest.kt`, `BenchmarkPlaygroundViewModel.kt`?**
-  _High betweenness centrality (0.069) - this node is a cross-community bridge._
-- **Are the 6 inferred relationships involving `BenchmarkPlaygroundViewModel` (e.g. with `.`onFrameMetricsReceived computes jank rate and frame duration`()` and `.`onLiveCameraFrame mirrors the face box for the front camera only`()`) actually correct?**
-  _`BenchmarkPlaygroundViewModel` has 6 INFERRED edges - model-reasoned connections that need verification._
+  _High betweenness centrality (0.074) - this node is a cross-community bridge._
+- **Are the 3 inferred relationships involving `DefaultDispatcherProvider` (e.g. with `.customDispatcherProviderAllowsTestIsolation()` and `.defaultDispatcherProviderInitializesAllDispatchers()`) actually correct?**
+  _`DefaultDispatcherProvider` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **Should `neuroshield_security_jni.cpp` be split into smaller, more focused modules?**
   _Cohesion score 0.14210526315789473 - nodes in this community are weakly interconnected._
