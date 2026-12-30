@@ -88,7 +88,7 @@ Raw data and conditions: [docs/benchmarks/v0.5](docs/benchmarks/v0.5/README.md).
 | IoU with MediaPipe's published box for its `portrait.jpg`, on the CPU: RGBA, YUV, rotated frame | 0.900, 0.897, 0.900 (test requires 0.7) |
 | Same image with the GPU running the model | 0.901 |
 | Native heap after 1,000 frames | 960 bytes smaller (test allows 512 KB of growth) |
-| Live camera in the demo app | preview and per-frame detection ran, and a scene without a face showed no box |
+| Live camera in the demo app | preview and per-frame detection ran, a scene without a face showed no box, and the owner saw the box sit on a face |
 
 ### Checked on an emulator only
 
@@ -102,8 +102,8 @@ An Android 15 (API 35) x86_64 emulator, locally and in CI. It runs the scalar C+
 
 ### Not verified
 
-- A face in front of the live camera. The box position, the sensor rotation and the mirrored front-camera overlay have
-  only been checked with test images, not with the camera.
+- The live camera beyond one check by hand. Which camera it used was not recorded, so the front camera's mirrored
+  overlay and the back camera have not each been confirmed.
 - A failover on a real device. The GPU loaded on the one phone tested.
 - Any second device, and any device with another SoC vendor's GPU.
 
