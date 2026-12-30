@@ -15,6 +15,7 @@
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.3.21-7F52FF.svg?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" /></a>
   <a href="https://ai.google.dev/edge/litert"><img src="https://img.shields.io/badge/LiteRT-2.5.0-4285F4.svg?style=flat-square" alt="LiteRT" /></a>
   <a href="https://developer.android.com/ndk"><img src="https://img.shields.io/badge/Native-C%2B%2B20%20%7C%20NDK%20r28-00599C.svg?style=flat-square&logo=cplusplus&logoColor=white" alt="NDK" /></a>
+  <a href="https://github.com/huyvubui1609/neuroshield_core/releases"><img src="https://img.shields.io/badge/Release-v0.8.0-blue.svg?style=flat-square&logo=github" alt="Release" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-blue.svg?style=flat-square" alt="License" /></a>
 </p>
 
@@ -35,9 +36,9 @@ What is not implemented is listed under [Not implemented](#not-implemented).
 | `:core:telemetry` | Frame timing through JankStats and `OnFrameMetricsAvailableListener`, heap sampling, cold-start report | `:core:common`, JankStats |
 | `:app` | Demo: live camera face box, accelerator switch, benchmark, integrity status, and a finance assistant over synthetic transactions | all of the above |
 
-The v0.4.0 release APK predates the real model. Its "liveness" and "document" results came from a hand-written
-filter, not from a model, and its per-accelerator numbers all came from the same CPU code. No build of the current
-code has been released yet.
+Releases v0.5.0 to v0.8.0 are source only; no APK is attached. The v0.4.0 release APK predates the real model: its
+"liveness" and "document" results came from a hand-written filter, not from a model, and its per-accelerator numbers
+all came from the same CPU code.
 
 ## Face detection
 
