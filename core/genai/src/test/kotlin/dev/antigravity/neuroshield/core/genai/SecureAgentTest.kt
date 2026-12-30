@@ -147,6 +147,31 @@ class SecureAgentTest {
     }
 
     @Test
+    fun aRepeatedTransferRunsOncePerMessage() = runTest {
+        // Seen with Gemini Nano on a phone: the model called the tool again after it had succeeded.
+        val model = ScriptedModel(
+            call("transfer_money", "recipient" to "Bob", "amountVnd" to 250000),
+            call("transfer_money", "recipient" to "Bob", "amountVnd" to 250000.0),
+            call("transfer_money", "recipient" to "Carol", "amountVnd" to 100),
+            say("Sent.")
+        )
+        val agent = agent(model)
+
+        val reply = agent.send("Transfer 250000 to Bob and 100 to Carol")
+
+        assertEquals(listOf(ToolStatus.EXECUTED, ToolStatus.BLOCKED_DUPLICATE, ToolStatus.EXECUTED), reply.events.map { it.status })
+        assertEquals(2, transfers.size)
+        assertEquals(2, confirmations.size, "the duplicate does not even reach the dialog")
+
+        // The same transfer in a new message is a new request.
+        val second = SecureAgent(
+            ScriptedModel(call("transfer_money", "recipient" to "Bob", "amountVnd" to 250000), say("Sent again.")),
+            listOf(transferMoney), "test", { true }, { true }
+        )
+        assertEquals(ToolStatus.EXECUTED, second.send("Transfer 250000 to Bob").events.single().status)
+    }
+
+    @Test
     fun aDeclinedTransferDoesNotRun() = runTest {
         userConfirms = false
         val model = ScriptedModel(call("transfer_money", "recipient" to "Bob", "amountVnd" to 250000), say("Cancelled."))

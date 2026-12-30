@@ -12,6 +12,8 @@ enum class ToolStatus {
     BLOCKED_INVALID_ARGUMENTS,
     /** A money-moving call used a value the user did not write in their message. */
     BLOCKED_NOT_FROM_USER,
+    /** The same money-moving call already ran for this message. */
+    BLOCKED_DUPLICATE,
     DECLINED_BY_USER,
     FAILED
 }
@@ -37,7 +39,8 @@ data class AgentReply(
  * 2. Tool policy. Only the tools passed in can run. Arguments are checked against the declared
  *    parameters and the tool's own validator. A money-moving tool also needs every argument to appear
  *    in the user's current message, and then the user's confirmation. Text that arrives in tool
- *    results, such as a transaction note, therefore cannot name a recipient or an amount.
+ *    results, such as a transaction note, therefore cannot name a recipient or an amount. The same
+ *    money-moving call runs once per message, however often the model repeats it.
  * 3. Data minimization. Only the output fields a tool declares are sent to the model.
  */
 class SecureAgent(
@@ -61,6 +64,7 @@ class SecureAgent(
 
         val turnStart = history.size
         val events = ArrayList<ToolEvent>()
+        val moneyMoved = HashSet<ToolCall>() // money-moving calls that ran for this message, without their ids
         var modelLatencyMs = 0f
         history += Turn.User(userMessage)
 
@@ -78,7 +82,7 @@ class SecureAgent(
             if (reply.turn.toolCalls.isEmpty()) {
                 return AgentReply(reply.turn.text, Outcome.ANSWERED, events, reply.backend, modelLatencyMs)
             }
-            history += Turn.ToolResults(reply.turn.toolCalls.map { ToolResult(it, runTool(it, userMessage, events)) })
+            history += Turn.ToolResults(reply.turn.toolCalls.map { ToolResult(it, runTool(it, userMessage, events, moneyMoved)) })
         }
 
         history.subList(turnStart, history.size).clear()
@@ -92,7 +96,12 @@ class SecureAgent(
 
     fun reset() = history.clear()
 
-    private suspend fun runTool(call: ToolCall, userMessage: String, events: MutableList<ToolEvent>): Map<String, Any?> {
+    private suspend fun runTool(
+        call: ToolCall,
+        userMessage: String,
+        events: MutableList<ToolEvent>,
+        moneyMoved: MutableSet<ToolCall>
+    ): Map<String, Any?> {
         fun stop(status: ToolStatus, detail: String): Map<String, Any?> {
             events += ToolEvent(call.name, status, detail)
             return mapOf("error" to detail)
@@ -114,6 +123,9 @@ class SecureAgent(
                     "Blocked: '${invented.key}' is not in the user's message. Ask the user to state it."
                 )
             }
+            if (ToolCall("", call.name, arguments) in moneyMoved) {
+                return stop(ToolStatus.BLOCKED_DUPLICATE, "This already ran for this message. Do not repeat it.")
+            }
             if (!confirm(call.copy(arguments = arguments))) {
                 return stop(ToolStatus.DECLINED_BY_USER, "The user declined.")
             }
@@ -126,6 +138,7 @@ class SecureAgent(
         } catch (e: Exception) {
             return stop(ToolStatus.FAILED, "The tool failed: ${e.message}")
         }
+        if (tool.movesMoney) moneyMoved += ToolCall("", call.name, arguments)
         events += ToolEvent(call.name, ToolStatus.EXECUTED, "")
         @Suppress("UNCHECKED_CAST")
         return minimize(output, tool.outputFields) as Map<String, Any?>
