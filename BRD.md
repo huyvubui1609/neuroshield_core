@@ -14,7 +14,7 @@
 
 ---
 
-> **Status as of v0.5.** This document is the original product vision and is not kept in step with the code. What the code does today is in [README.md](README.md); the gaps and the plan to close them are in [docs/plan/ROADMAP-v0.5-v0.8.md](docs/plan/ROADMAP-v0.5-v0.8.md). In particular: FR-AI-01 is implemented as face detection only (no liveness, no document boundary), FR-AI-02 covers CPU and GPU (no NNAPI or NPU), and ONNX Runtime is not used.
+> **Status as of v0.8.** This document is the original product vision and is not kept in step with the code. What the code does today is in [README.md](README.md); the gaps and the plan to close them are in [docs/plan/ROADMAP-v0.5-v0.8.md](docs/plan/ROADMAP-v0.5-v0.8.md). In particular: FR-AI-01 is implemented as face detection only (no liveness, no document boundary), FR-AI-02 covers CPU and GPU (no NNAPI or NPU), and ONNX Runtime is not used. The tool-calling assistant of v0.7 and v0.8 (`:core:genai`) and the CI security pipeline of v0.6 are not described here at all.
 
 ---
 

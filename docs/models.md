@@ -35,13 +35,18 @@ and it does not tell a live face from a photo of one: the SDK has no liveness ch
 ### Checked against MediaPipe
 
 `FaceDetectionDeviceTest` runs the bundled model through the whole pipeline on MediaPipe's own test image and
-compares the box with the one MediaPipe publishes for it. On an API 35 x86_64 emulator (a functional check, CPU only):
+compares the box with the one MediaPipe publishes for it.
 
-| Input | IoU with MediaPipe's box | Score |
-| :--- | ---: | ---: |
-| RGBA frame | 0.900 | 0.900 |
-| YUV 4:2:0 frame | 0.897 | 0.901 |
-| RGBA frame turned 270 degrees, `rotationDegrees = 90` | 0.900 | 0.900 |
+| Input | Where | Accelerator | IoU with MediaPipe's box | Score |
+| :--- | :--- | :--- | ---: | ---: |
+| RGBA frame | POCO X7 Pro, Android 16 | CPU | 0.900 | 0.900 |
+| YUV 4:2:0 frame | POCO X7 Pro, Android 16 | CPU | 0.897 | 0.901 |
+| RGBA frame turned 270 degrees, `rotationDegrees = 90` | POCO X7 Pro, Android 16 | CPU | 0.900 | 0.900 |
+| RGBA frame | POCO X7 Pro, Android 16 | GPU | 0.901 | 0.899 |
+| The three CPU rows above | API 35 x86_64 emulator | CPU | same to three decimals | same |
+
+On the phone the preprocessor runs its NEON path; on the emulator, the scalar one. Latency on the phone is in
+[docs/benchmarks/v0.5](benchmarks/v0.5/README.md).
 
 The test requires an IoU of at least 0.7.
 

@@ -116,7 +116,7 @@ From `./gradlew verifyAarSizes`, which fails the build when the core modules exc
 | :--- | ---: |
 | `:core:common` + `:core:ai` + `:core:security` + `:core:telemetry` release AARs | 256,629 (255,369 in CI) |
 | `:core:ai-litert` release AAR (adapter code and the 229,746-byte model) | 241,755 |
-| `:core:genai` release AAR (adapter code; ML Kit GenAI and Play services come as dependencies) | 80,663 |
+| `:core:genai` release AAR (adapter code; ML Kit GenAI and Play services come as dependencies) | 81,054 |
 | LiteRT in an arm64-v8a APK: `libLiteRt.so` | 6,181,944 |
 | `libLiteRtClGlAccelerator.so` (GPU) | 4,218,336 |
 | `liblitert_jni.so` | 237,240 |
@@ -286,7 +286,9 @@ telemetry.startWindowFrameTracking(activity)
 
 ## Documents
 
-- [docs/plan/ROADMAP-v0.5-v0.8.md](docs/plan/ROADMAP-v0.5-v0.8.md): what is planned and why
+- [docs/plan/ROADMAP-v0.5-v0.8.md](docs/plan/ROADMAP-v0.5-v0.8.md): the v0.5 to v0.8 plan, with the status of each milestone
+- [docs/benchmarks/v0.5](docs/benchmarks/v0.5/README.md): the real-device latency data
+- [docs/evals](docs/evals/on-device.md): the assistant evaluation reports
 - [docs/models.md](docs/models.md): the model, its source, license and checksum
 - [docs/security/masvs.md](docs/security/masvs.md): the controls mapped to OWASP MASVS
 - [docs/security/pipeline.md](docs/security/pipeline.md): the CI security gates and how to reuse them

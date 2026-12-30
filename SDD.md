@@ -27,9 +27,9 @@ This section records what changed for v0.5 (see [docs/plan/ROADMAP-v0.5-v0.8.md]
 5. **Accelerators are CPU (XNNPACK) and GPU (LiteRT's OpenCL/OpenGL accelerator).** LiteRT 2.5.0 has no NNAPI delegate, and the vendor NPU runtimes are not integrated. The reported accelerator is the one the session runs on. A failover to the CPU is timed (`AcceleratorStatus.failoverMs`); the 50 ms figure of v0.4 was never measured and is gone.
 6. **Zero-copy boundary.** Camera planes are read in place through `GetDirectBufferAddress` and sampled straight into a 64-byte aligned 128x128x3 float32 tensor. LiteRT's Kotlin API then copies that tensor (196,608 bytes) into its own buffer with `TensorBuffer.write(ByteBuffer)`, because it cannot wrap caller memory. Outputs are read back into preallocated direct buffers.
 7. **Threading.** LiteRT expects one thread to create, run and close a model, so each LiteRT session owns a single thread. Callers still reach it through `DispatcherProvider.inference`.
+8. **Kotlin 2.3.21.** LiteRT 2.5.0 ships Kotlin metadata 2.4.0, which Kotlin 2.0.21 cannot read. 2.3.21 reads it and is the newest release that builds without warnings on AGP 8.7.2 and Gradle 8.14.
 9. **`:core:genai` (v0.7 and v0.8).** `ChatModel` is the model interface, with two backends: the Gemini API over `HttpURLConnection` and `org.json`, and Gemini Nano through ML Kit's Prompt API on AICore, tried first, with the cloud model as the fallback only when the device has no usable model. `SecureAgent` treats the model as untrusted: an integrity gate before every turn, a tool allow-list with argument checks, money-moving arguments that must be quoted from the user's own message plus a user confirmation, and an output field allow-list per tool. The gate is a function the app supplies from `:core:security`, so the adapter still depends on `:core:common` only.
 10. **Security pipeline (v0.6).** gitleaks, osv-scanner on `app/gradle.lockfile` and a MobSF scan of the release APK run in CI; see [docs/security/pipeline.md](docs/security/pipeline.md) and [docs/security/masvs.md](docs/security/masvs.md).
-8. **Kotlin 2.3.21.** LiteRT 2.5.0 ships Kotlin metadata 2.4.0, which Kotlin 2.0.21 cannot read. 2.3.21 reads it and is the newest release that builds without warnings on AGP 8.7.2 and Gradle 8.14.
 
 ---
 
@@ -141,7 +141,7 @@ Nhằm đảm bảo an ninh cấp ngân hàng và tối ưu kích thước binar
 
 ### 3.1 Cấu trúc Module và Trách nhiệm
 
-Dự án được phân rã thành 5 module độc lập tuyệt đối, loại bỏ triệt để phụ thuộc vòng (Circular Dependencies) và kiểm soát rò rỉ transitive dependencies:
+Dự án được phân rã thành 7 module độc lập tuyệt đối, loại bỏ triệt để phụ thuộc vòng (Circular Dependencies) và kiểm soát rò rỉ transitive dependencies:
 
 1. **`:core:common` (Pure Kotlin / Android Library Core):**
    - Không phụ thuộc vào bất kỳ module nào trong dự án.
@@ -162,6 +162,10 @@ Dự án được phân rã thành 5 module độc lập tuyệt đối, loại 
    - Depends on: `implementation(project(":core:common"))`, `implementation(libs.litert)`, `implementation(libs.litert.gpu)`.
    - Contains: `LiteRtBackend`, the `InferenceBackend` implementation over LiteRT's CompiledModel API, and the bundled BlazeFace short-range model. `:app` depends on it; no core module does.
 
+7. **`:core:genai` (GenAI adapter, opt-in):**
+   - Depends on: `implementation(project(":core:common"))`, `implementation(libs.mlkit.genai.prompt)`.
+   - Contains: the `ChatModel` interface, `SecureAgent` (integrity gate, tool policy, data minimization), the Gemini API backend over `HttpURLConnection`, and the Gemini Nano backend over ML Kit's Prompt API with a cloud fallback. `:app` depends on it; no core module does. The integrity gate is a function the app passes in from `:core:security`.
+
 ```mermaid
 graph TD
     classDef app fill:#e1f5fe,stroke:#0288d1,stroke-width:2px;
@@ -174,17 +178,20 @@ graph TD
     CoreTel[":core:telemetry (Jank & Mem Watchdog)"]:::core
     CoreCommon[":core:common (Contracts & Dispatchers)"]:::common
     CoreAiLiteRt[":core:ai-litert (LiteRT adapter, opt-in)"]:::core
+    CoreGenAi[":core:genai (GenAI adapter, opt-in)"]:::core
 
     App --> CoreAI
     App --> CoreSec
     App --> CoreTel
     App --> CoreCommon
     App --> CoreAiLiteRt
+    App --> CoreGenAi
 
     CoreAI --> CoreCommon
     CoreSec --> CoreCommon
     CoreTel --> CoreCommon
     CoreAiLiteRt --> CoreCommon
+    CoreGenAi --> CoreCommon
 
     %% Enforce Boundary Rules
     CoreAI -.->|PROHIBITED| CoreSec
@@ -199,6 +206,7 @@ graph TD
 - **Public API Surface:** Mỗi module chỉ công khai duy nhất Interface hợp đồng và một Factory hoặc Entry Point:
   - `:core:ai` công khai `AiEngine.Factory.create(...)`
   - `:core:ai-litert` exposes `LiteRtBackend.create(...)`, which returns the `InferenceBackend` that `AiEngine.Factory.create(backend)` takes
+  - `:core:genai` exposes `SecureAgent`, `ChatModel` with its `Tool` and `Turn` types, `GeminiChatModel.create(...)` and `OnDeviceChatModel.create(...)`
   - `:core:security` công khai `SecurityShield.Factory.create(...)` và `CryptoVault.Factory.create(...)`
   - `:core:telemetry` công khai `TelemetryWatchdog.Factory.create(...)`
 - **Gradle Scoping:** Sử dụng `implementation` thay vì `api` cho mọi module con để ngăn chặn ô nhiễm classpath (Classpath pollution) sang `:app`.

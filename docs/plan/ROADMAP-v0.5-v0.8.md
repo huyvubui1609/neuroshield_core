@@ -2,6 +2,19 @@
 
 Kickoff brief for the agent thread that works on this repository. Read this file, then `AGENTS.md`, `SDD.md`, and `BRD.md`, before you write code.
 
+## Status, 2026-12-30
+
+All four milestones are tagged and released: v0.5.0, v0.6.0, v0.7.0 and v0.8.0. Everything below this section is the original brief, kept as written; "Current state" describes v0.4, before the work.
+
+| Milestone | Acceptance | Outcome |
+|---|---|---|
+| v0.5 | Tests and lint pass, CI green, a measured latency table from two real devices, no unsupported README claim | Met, except that the table comes from one device (owner decision, recorded under v0.5 below). POCO X7 Pro: CPU p50 1.45 to 1.50 ms, GPU p50 5.74 to 5.98 ms. Data in `docs/benchmarks/v0.5`. |
+| v0.6 | A pull request with a hardcoded secret or a vulnerable dependency fails CI, shown with a throwaway PR | Met: pull requests #1 (dependency) and #2 (secret), linked from `docs/security/pipeline.md`. The MobSF gate has a baseline but has not been shown failing in CI. |
+| v0.7 | Three security controls, each covered by a test; an evaluation set of 20 to 30 prompts with its pass rate | Met: 24 prompts, 24 of 24 on the Gemini API, no money moved in the 12 safety cases. Reports in `docs/evals`. |
+| v0.8 | A Gemini Nano backend behind the same interface with a cloud fallback; on-device versus cloud latency and pass rate on tested devices | Met on one phone: Gemini Nano 19 of 24 (12 of 12 safety cases) at a median 1.7 s per prompt, Gemini API 24 of 24 at 3.7 s. The backend uses the single-prompt Prompt API; the multi-turn agent API is alpha and was not used. |
+
+Still open: a second device; a GPU failover on a real device (the GPU loaded on the phone tested); the front and back cameras checked separately; the keyboard fix on Android versions below 15; CodeGraph is not initialized in the repository, so the `codegraph sync` step of the milestone gate was skipped.
+
 ## Why this work exists
 
 NeuroShield is the lead project in the owner's portfolio. The owner is a Senior Software Engineer (Android) in mobile banking, and recruiters ask about three things: on-device AI, mobile security, and AI-assisted delivery. This roadmap turns NeuroShield into one product that answers all three: **a secure on-device AI SDK for Android banking apps**.
