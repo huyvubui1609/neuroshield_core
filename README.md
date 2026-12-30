@@ -199,8 +199,10 @@ pipeline into another Android repository.
 
 The first osv-scanner run found a real issue: GHSA-xxph-c9ww-hj94 in Guava 33.5.0, pulled in by LiteRT 2.5.0. Guava is
 now forced to 33.7.2. All three jobs have run and passed on GitHub Actions. MobSF's one high-severity finding, a missing
-signing certificate on the unsigned release APK, is the baseline. A pull request that shows each gate failing in CI
-has not been made; the failures were shown locally.
+signing certificate on the unsigned release APK, is the baseline. Two throwaway pull requests show the gates failing in
+CI: [#1](https://github.com/huyvubui1609/neuroshield_core/pull/1) with a vulnerable dependency and
+[#2](https://github.com/huyvubui1609/neuroshield_core/pull/2) with a hardcoded key. The MobSF gate has not been shown
+failing in CI.
 
 ## Telemetry (`:core:telemetry`)
 

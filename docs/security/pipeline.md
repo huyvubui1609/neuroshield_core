@@ -27,7 +27,19 @@ because the repository holds no release keystore. It is the only entry in
 When a repository has no baseline file, the job prints the high-severity findings, uploads them as a candidate
 baseline in the `mobsf-report` artifact, and passes with a warning. That is how the baseline above was made.
 
-Not done: a pull request that demonstrates each gate failing in CI. The failures were shown locally only.
+## The gates failing in CI
+
+Two throwaway pull requests, closed without merging:
+
+| Pull request | Change | Result |
+| :--- | :--- | :--- |
+| [#1](https://github.com/huyvubui1609/neuroshield_core/pull/1) | Removes the Guava constraint, so the lockfile has Guava 33.5.0 again | `dependencies` failed: osv-scanner reported GHSA-xxph-c9ww-hj94. The other four jobs passed. |
+| [#2](https://github.com/huyvubui1609/neuroshield_core/pull/2) | Adds a Kotlin file with a hardcoded API key (random text, never a credential) | `secrets` failed: gitleaks reported one leak. The other four jobs passed. |
+
+The MobSF gate has not been shown failing in CI. Its comparison logic was exercised locally on hand-written reports.
+
+gitleaks scans every branch it can see, so a branch with a planted secret fails the `secrets` job of other branches
+until it is deleted. Both demo branches were deleted after the pull requests were closed.
 
 ## Using it in another Android repository
 
