@@ -8,7 +8,8 @@ plugins {
 
 // The Gemini API key for the assistant demo comes from local.properties (gemini.api.key=...), which is not in
 // version control. Without it the app builds and only the on-device model can answer.
-val geminiApiKey: String = Properties().apply {
+// -Pgemini.api.key= overrides it, which is how to build an APK that holds no key.
+val geminiApiKey: String = providers.gradleProperty("gemini.api.key").orNull ?: Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }.getProperty("gemini.api.key", "")
 
@@ -44,6 +45,12 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+    }
+
+    // The assistant evaluation runs on the JVM against the Gemini API and on a device against either model.
+    sourceSets {
+        getByName("test").kotlin.srcDir("src/sharedTest/kotlin")
+        getByName("androidTest").kotlin.srcDir("src/sharedTest/kotlin")
     }
 
     buildFeatures {
