@@ -11,8 +11,8 @@
 - **Author:** Principal Mobile Platform Architect (Google / Meta Engineering Standard)
 - **Status:** Architectural Baseline / Approved for Implementation
 - **Classification:** Public System Architecture Blueprint & Engineering Specification
-- **Workspace Target:** `C:\Users\Vu Bui\StudioProjects\neuroshield_core`
-- **Governing Baseline:** Aligned strictly with [BRD.md](file:///C:/Users/Vu%20Bui/StudioProjects/neuroshield_core/BRD.md) and [libs.versions.toml](file:///C:/Users/Vu%20Bui/StudioProjects/neuroshield_core/gradle/libs.versions.toml)
+- **Workspace Target:** the repository root (all paths in this document are relative to it)
+- **Governing Baseline:** Aligned strictly with [BRD.md](BRD.md) and [libs.versions.toml](gradle/libs.versions.toml)
 
 ---
 

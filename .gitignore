@@ -68,3 +68,6 @@ benchmark_artifacts/
 
 # Kotlin Gradle plugin session data
 .kotlin/
+
+# graphify's per-machine build state: it records the absolute path of the checkout
+graphify-out/.graphify_build_state.json
